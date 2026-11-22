@@ -873,6 +873,7 @@ const DashboardPage = () => {
                             <button className="btn btn-outline-light btn-sm" onClick={handleManualRefresh}>
                                 Refresh
                             </button>
+                            {isAdmin && <Link to="/admin/commission" className="btn btn-outline-info btn-sm">Commission Management</Link>}
                             <Link to="/profile" className="btn btn-primary btn-sm shadow-sm">
                                 Profile Settings
                             </Link>

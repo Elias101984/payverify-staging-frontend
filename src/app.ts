@@ -38,6 +38,7 @@ import * as models from "./models";
 import authRoutes from "./routes/authRoutes";
 import merchantRoutes from "./routes/merchantRoutes";
 import adminRoutes from "./routes/adminRoutes";
+import commissionAdminRoutes from "./routes/commissionAdminRoutes";
 import transactionRoutes from "./routes/transactionRoutes";
 import dashboardRoutes from "./routes/dashboardRoutes";
 import paymentRoutes from "./routes/PaymentRoute";
@@ -350,6 +351,8 @@ app.use(
     "/api/admin",
     adminRoutes
 );
+
+app.use("/api/admin/commission", commissionAdminRoutes);
 
 app.use(
     "/api/transactions",

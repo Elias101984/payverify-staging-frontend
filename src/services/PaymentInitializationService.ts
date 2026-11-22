@@ -207,18 +207,18 @@ export class PaymentInitializationService {
         const subaccount =
             String(merchant.paystack_subaccount_code || "").trim();
 
-        const platformFeeKobo = Math.max(
-            0,
-            Math.round(Number(merchant.platform_fee_kobo || 0))
-        );
 
-        if (platformFeeKobo >= expectedAmountKobo) {
-            throw new Error("Platform fee must be less than the invoice amount");
+        const feeBearer = String(
+            merchant.paystack_fee_bearer || "subaccount"
+        ).trim().toLowerCase();
+
+        if (feeBearer !== "account" && feeBearer !== "subaccount") {
+            throw new Error("Invalid Paystack fee bearer configuration");
         }
 
         // Atomic reservation also creates Transaction and Payment records.
         // The gateway call is deliberately outside the DB transaction.
-        await CheckoutReservationService.reserveCheckout({
+        const reservedCommission = await CheckoutReservationService.reserveCheckout({
             invoiceId: invoice.id,
             paymentIntentId: paymentIntent.id,
             reference,
@@ -226,6 +226,8 @@ export class PaymentInitializationService {
             customerPhone: receiptPhone,
             verifiedFailedReference,
             amountNaira,
+            subaccountCode: subaccount,
+            feeBearer,
         });
 
         try {
@@ -244,8 +246,8 @@ export class PaymentInitializationService {
                 ...(subaccount
                     ? {
                         subaccount,
-                        transaction_charge: platformFeeKobo,
-                        bearer: merchant.paystack_fee_bearer,
+                        transaction_charge: reservedCommission.commissionKobo,
+                        bearer: feeBearer,
                     }
                     : {}),
             });

@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // src/App.tsx
 // =============================================================================
 
@@ -17,6 +17,7 @@ import LandingPage from './pages/LandingPage';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import DashboardPage from './pages/DashboardPage';
+import CommissionManagementPage from './pages/CommissionManagementPage';
 import TransactionsPage from './pages/TransactionsPage';
 
 import ProtectedRoute from './components/ProtectedRoute';
@@ -163,6 +164,8 @@ const App = () => {
                 {/* =============================================================
                    PROTECTED ROUTES
                 ============================================================= */}
+
+                <Route path="/admin/commission" element={<ProtectedRoute><CommissionManagementPage /></ProtectedRoute>} />
 
                 <Route
                     path="/dashboard"

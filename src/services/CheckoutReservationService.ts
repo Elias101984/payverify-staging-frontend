@@ -4,6 +4,8 @@ import { PaymentIntent } from "../models/PaymentIntent";
 import PurchaseOrder from "../models/PurchaseOrder";
 import Transaction from "../models/Transaction";
 import Payment from "../models/Payment";
+import { CommissionPolicyService } from "./CommissionPolicyService";
+import type { ReservedCommission } from "./CommissionPolicyService";
 
 export class CheckoutReservationService {
     static async reserveCheckout(params: {
@@ -14,8 +16,10 @@ export class CheckoutReservationService {
         customerPhone: string | null;
         verifiedFailedReference?: string;
         amountNaira: number;
-    }): Promise<void> {
-        await sequelize.transaction(async (transaction) => {
+        subaccountCode: string;
+        feeBearer: string;
+    }): Promise<ReservedCommission> {
+        return sequelize.transaction(async (transaction) => {
             // Maintain the same lock order as payment reconciliation.
             const intent = await PaymentIntent.findByPk(
                 params.paymentIntentId,
@@ -116,6 +120,11 @@ export class CheckoutReservationService {
                 throw new Error("Checkout amount or merchant mismatch");
             }
 
+            const commission = await CommissionPolicyService.quoteForReservation(
+                Number(intent.merchant_id),
+                expectedKobo,
+                transaction
+            );
             // Records are committed with the reservation before Paystack is called.
             const internalTransaction = await Transaction.create({
                 amount: params.amountNaira,
@@ -131,6 +140,36 @@ export class CheckoutReservationService {
                 status: "initiated",
             }, { transaction });
 
+            await sequelize.query(
+                `INSERT INTO payment_commission_snapshots (
+                    gateway_reference, payment_intent_id, merchant_id,
+                    transaction_id, amount_kobo, rate_bps,
+                    commission_kobo, merchant_amount_kobo,
+                    global_commission_enabled, global_policy_version,
+                    merchant_policy_version, subaccount_code, fee_bearer
+                ) VALUES (
+                    $1, $2, $3, $4, $5, $6, $7,
+                    $8, $9, $10, $11, $12, $13
+                )`,
+                {
+                    bind: [
+                        params.reference,
+                        intent.id,
+                        intent.merchant_id,
+                        internalTransaction.id,
+                        commission.amountKobo,
+                        commission.rateBps,
+                        commission.commissionKobo,
+                        commission.merchantAmountBeforeGatewayFeesKobo,
+                        commission.globalEnabled,
+                        commission.globalVersion,
+                        commission.merchantVersion,
+                        params.subaccountCode,
+                        params.feeBearer
+                    ],
+                    transaction
+                }
+            );
             await intent.update(
                 {
                     gateway_reference: params.reference,
@@ -150,6 +189,7 @@ export class CheckoutReservationService {
                 },
                 { transaction }
             );
+            return commission;
         });
     }
     static async cancelUnstartedOrder(orderId: number, merchantId: number): Promise<"missing" | "cancelled"> {
