@@ -1,7 +1,8 @@
-﻿import jwt from 'jsonwebtoken';
+import jwt from 'jsonwebtoken';
 import QRCode from 'qrcode';
 import { Request, Response } from 'express';
 import { Merchant } from '../models/Merchant';
+import { getSettlementAccountLastFour } from '../services/SettlementAccountDisplayService';
 import { uploadToCloudinary } from '../utils/cloudinaryUploader';
 import { UserJwtPayload } from '../types/express';
 
@@ -36,10 +37,16 @@ export const generateQRCode = async (req: Request, res: Response): Promise<void>
 
         const { description, amount } = req.body;
 
+        const lastFour = await getSettlementAccountLastFour(merchant);
+        if (!lastFour) {
+            res.status(409).json({ message: 'Settlement account details are unavailable.' });
+            return;
+        }
+        const maskedAccount = '****' + lastFour;
         const payload = {
             merchantId: merchant.id,
             businessName: merchant.name,
-            accountNumber: '****' + merchant.account_number.slice(-4),
+            accountNumber: maskedAccount,
             bankName: merchant.bank_name,
             description,
             amount
@@ -64,7 +71,7 @@ export const generateQRCode = async (req: Request, res: Response): Promise<void>
             verifyUrl,
             token,
             businessName: merchant.name,
-            accountNumber: merchant.account_number,
+            accountNumber: merchant.account_number ?? maskedAccount,
             bankName: merchant.bank_name,
             amount,
             description

@@ -23,32 +23,20 @@ Paystack cannot deliver webhooks to `localhost`. PayVerify therefore also
 verifies a pending reference from the server when the receipt or order page is
 refreshed. The signed webhook remains the primary production path.
 
-## 3. Configure LB Vision's subaccount
+## 3. Inspect LB Vision's local configuration
 
-Add these values to the API environment (do not commit them):
-
-```text
-LB_VISION_MERCHANT_ID=<PayVerify database merchant ID>
-LB_VISION_BUSINESS_NAME=LB Vision Services
-LB_VISION_BANK_CODE=058
-LB_VISION_ACCOUNT_NUMBER=0210498483
-LB_VISION_CONTACT_EMAIL=LbVision@gmail.com
-LB_VISION_CONTACT_PHONE=+2348084802994
-```
-
-Use Test keys first, then run:
+With the local PostgreSQL configuration loaded into the session, set
+`LB_VISION_MERCHANT_ID` to the confirmed merchant ID and run:
 
 ```powershell
 npm run setup:lb-vision-subaccount
 ```
 
-The command creates one subaccount, stores its Paystack code and numeric ID,
-sets PayVerify's flat platform fee to `0` kobo, and makes the LB Vision
-subaccount bear Paystack's processing fee. It refuses to create another
-subaccount when the merchant already has one configured.
-
-Repeat in the Live environment only after the PayVerify Paystack business
-account is approved, using Live keys and the Live production database.
+The command uses a read-only transaction and reports whether a subaccount is
+linked, the fee bearer, and the effective policy inputs. Use the merchant
+settlement workflow for provisioning or replacement. Keep
+`SETTLEMENT_OWNERSHIP_LIVE_ENABLED` and
+`SETTLEMENT_ACTIVATION_LIVE_ENABLED` disabled until live activation is authorized.
 
 ## 4. Optional SMS receipts
 
@@ -66,6 +54,16 @@ Without them, payment still succeeds and customers can print the receipt.
 
 `Payment: PAID` means Paystack has verified the charge. Settlement remains
 pending until Paystack's Settlement API lists that transaction in a settlement.
+
+Set `SETTLEMENT_RECONCILIATION_MODE=test` on the local backend with its Paystack
+test key. Set `SETTLEMENT_RECONCILIATION_MODE=live` on the production backend
+with its live key. Leave the variable unset or set it to `off` to disable
+scheduled polling. Restart the backend after changing the environment.
+The worker checks paid transactions with matching checkout routing at startup
+and repeats every five minutes. The existing charge webhook continues to
+confirm payment receipt. The settlement worker confirms payouts from Paystack's
+settlement batches. A local test key cannot confirm live payments, and legacy
+payments without a saved checkout route are excluded from the scheduled lookup.
 `Settlement: CONFIRMED` is Paystack's payout record; it is not an independent
 bank-statement confirmation.
 

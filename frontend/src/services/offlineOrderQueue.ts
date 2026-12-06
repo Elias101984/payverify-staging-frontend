@@ -1,6 +1,8 @@
+import { getAccessToken } from './api';
 import type { AxiosInstance } from 'axios';
 
 import api from './api';
+import { jwtDecode } from 'jwt-decode';
 
 /**
  * Browser-side outbox for orders captured while a merchant is offline or has
@@ -36,6 +38,7 @@ export interface OfflineOrderPayload {
 }
 
 export interface OfflineOrderRecord {
+    ownerUserId?: number;
     id: string;
     poReference: string;
     payload: OfflineOrderPayload;
@@ -200,9 +203,58 @@ const deleteRecord = async (record: OfflineOrderRecord): Promise<void> => {
     }
 };
 
-export const getQueuedOfflineOrders = () => readAll();
+const currentToken = (): string | null => {
+    try {
+        return getAccessToken();
+    } catch {
+        return null;
+    }
+};
 
-export const getOfflineOrderCount = async () => (await readAll()).length;
+const getOwner = (token?: string | null): number | null => {
+    if (!token || token !== currentToken()) return null;
+
+    try {
+        const claims = jwtDecode<{
+            id: number;
+            role: string;
+            exp: number;
+        }>(token);
+
+        if (
+            !Number.isSafeInteger(claims.id) ||
+            claims.id <= 0 ||
+            claims.role !== 'merchant' ||
+            !Number.isFinite(claims.exp) ||
+            claims.exp * 1000 <= Date.now()
+        ) {
+            return null;
+        }
+
+        return claims.id;
+    } catch {
+        return null;
+    }
+};
+
+export const getQueuedOfflineOrders = async (
+    token: string | null = currentToken()
+): Promise<OfflineOrderRecord[]> => {
+    const owner = getOwner(token);
+    if (owner === null) return [];
+
+    const records = await readAll();
+
+    if (getOwner(token) !== owner) return [];
+
+    return records.filter(
+        record => record.ownerUserId === owner
+    );
+};
+
+export const getOfflineOrderCount = async (
+    token: string | null = currentToken()
+) => (await getQueuedOfflineOrders(token)).length;
 
 /**
  * Add an order to the outbox. Payment collection is deliberately disabled in
@@ -211,13 +263,19 @@ export const getOfflineOrderCount = async () => (await readAll()).length;
  * the record is replayed online, the sync request creates the payment package.
  */
 export const enqueueOfflineOrder = async (
-    payload: OfflineOrderPayload
+    payload: OfflineOrderPayload,
+    token: string | null
 ): Promise<OfflineOrderRecord> => {
+    const owner = getOwner(token);
+
+    if (owner === null) {
+        throw new Error('A valid merchant session is required.');
+    }
     const poReference = String(
         payload.poReference || makeOfflineOrderReference()
     ).trim().slice(0, 50);
 
-    const existing = (await readAll()).find(
+    const existing = (await getQueuedOfflineOrders(token)).find(
         (record) => record.poReference === poReference
     );
 
@@ -226,7 +284,8 @@ export const enqueueOfflineOrder = async (
     }
 
     const record: OfflineOrderRecord = {
-        id: poReference,
+        id: `${owner}:${poReference}`,
+        ownerUserId: owner,
         poReference,
         payload: {
             ...payload,
@@ -236,6 +295,10 @@ export const enqueueOfflineOrder = async (
         createdAt: new Date().toISOString(),
         attempts: 0,
     };
+
+    if (getOwner(token) !== owner) {
+        throw new Error('Merchant session changed. Order was not queued.');
+    }
 
     await putRecord(record);
     emitQueueChange();
@@ -263,20 +326,33 @@ export const syncOfflineOrders = async (
     apiClient: AxiosInstance = api,
     token?: string
 ): Promise<OfflineSyncResult> => {
+    const owner = getOwner(token);
+
+    if (owner === null) {
+        return {
+            synced: 0,
+            failed: 0,
+            remaining: 0,
+            skipped: true,
+        };
+    }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
         return {
             synced: 0,
             failed: 0,
-            remaining: await getOfflineOrderCount(),
+            remaining: await getOfflineOrderCount(token),
             skipped: true,
         };
     }
 
-    const records = await readAll();
+    const records = await getQueuedOfflineOrders(token);
     let synced = 0;
     let failed = 0;
 
     for (const record of records) {
+        if (getOwner(token) !== owner) break;
+        if (record.ownerUserId !== owner) continue;
+
         const attempted: OfflineOrderRecord = {
             ...record,
             attempts: record.attempts + 1,
@@ -284,6 +360,8 @@ export const syncOfflineOrders = async (
         };
 
         await putRecord(attempted);
+
+        if (getOwner(token) !== owner) break;
 
         try {
             await apiClient.post(
@@ -296,9 +374,7 @@ export const syncOfflineOrders = async (
                     // confirmation; only the signed webhook can mark it paid.
                     collectPayment: true,
                 },
-                token
-                    ? { headers: { Authorization: `Bearer ${token}` } }
-                    : undefined
+                { headers: { Authorization: `Bearer ${token}` } }
             );
 
             await deleteRecord(record);
@@ -315,7 +391,7 @@ export const syncOfflineOrders = async (
         }
     }
 
-    const remaining = await getOfflineOrderCount();
+    const remaining = await getOfflineOrderCount(token);
     emitQueueChange();
 
     return {
@@ -327,8 +403,10 @@ export const syncOfflineOrders = async (
 };
 
 /** Test/support helper; only clears locally captured orders. */
-export const clearOfflineOrders = async () => {
-    const records = await readAll();
+export const clearOfflineOrders = async (
+    token: string | null = currentToken()
+) => {
+    const records = await getQueuedOfflineOrders(token);
     for (const record of records) {
         await deleteRecord(record);
     }

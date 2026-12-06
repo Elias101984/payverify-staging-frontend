@@ -4,6 +4,8 @@ import { Router } from 'express';
 
 import {
     login,
+    logout,
+    refreshSession,
     me,
     register,
     forgotPassword,
@@ -33,6 +35,20 @@ import {
 
 
 const router = Router();
+// Cookie-bearing auth mutations require a trusted browser origin.
+router.use((req, res, next) => {
+    if (['GET', 'HEAD', 'OPTIONS'].includes(req.method)) return next();
+    const origin = req.get('Origin');
+    const allowed = (process.env.CORS_ORIGINS || '').split(',').map(x => x.trim());
+    if (process.env.NODE_ENV !== 'production') allowed.push('http://localhost:5173', 'http://127.0.0.1:5173');
+    if (!origin || !allowed.includes(origin)) {
+        res.status(403).json({ message: 'Untrusted authentication origin.' });
+        return;
+    }
+    next();
+});
+router.post('/refresh', refreshSession);
+
 
 
 /**
@@ -326,4 +342,10 @@ router.post(
 
 router.post('/verify-email', resetPasswordLimiter, verifyRegistrationEmail);
 router.post('/resend-email-otp', forgotPasswordLimiter, resendRegistrationOtp);
+router.post(
+    '/logout',
+    verifyJwtMiddleware,
+    logout
+);
+
 export default router;

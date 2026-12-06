@@ -1,3 +1,4 @@
+import { getAccessToken } from '../services/api';
 import React, { useState } from 'react';
 import axios from 'axios';
 import Navbar from '../components/Navbar';
@@ -26,7 +27,7 @@ const QRCodeGeneratorPage: React.FC = () => {
                     reference: 'ORDER123',       //  Replace with dynamic reference
                 },
                 headers: {
-                    Authorization: `Bearer ${localStorage.getItem('token')}`,  //  Pass JWT
+                    Authorization: `Bearer ${getAccessToken()}`,  //  Pass JWT
                 },
             });
             setQrImageUrl(res.data.qrImageUrl);

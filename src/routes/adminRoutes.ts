@@ -9,8 +9,38 @@ import { User } from '../models/User';
 import { sequelize } from '../config/db';
 import { audit } from '../services/authSecurityService';
 import { sendMail } from '../services/emailService';
+import { LifecycleError, merchantLifecycleDetails, updateMerchantLifecycle } from '../services/MerchantLifecycleService';
 
 const router = Router();
+const lifecycleAdmin = [verifyJwtMiddleware,authorizeRoles(['admin'])];
+
+router.get('/merchants/:id/lifecycle', ...lifecycleAdmin, async (req,res) => {
+    const id = Number(req.params.id);
+    if (!Number.isSafeInteger(id) || id<=0) return res.sendStatus(400);
+    res.setHeader('Cache-Control','no-store');
+    try { return res.json(await merchantLifecycleDetails(id)); }
+    catch (error) {
+        return res.status(error instanceof LifecycleError ? error.status : 503)
+            .json({message:error instanceof LifecycleError ? error.message : 'Merchant account details are unavailable.'});
+    }
+});
+router.post('/merchants/:id/lifecycle', ...lifecycleAdmin, async (req,res) => {
+    const id = Number(req.params.id);
+    const {action,reason,internalNote='',operationKey,confirm} = req.body ?? {};
+    if (!Number.isSafeInteger(id) || id<=0 || !['suspend','reinstate'].includes(action) || confirm!==true ||
+        typeof reason!=='string' || reason.trim().length<10 || reason.trim().length>500 ||
+        typeof internalNote!=='string' || internalNote.length>1000 || typeof operationKey!=='string' ||
+        !/^[\da-f]{8}-[\da-f]{4}-4[\da-f]{3}-[89ab][\da-f]{3}-[\da-f]{12}$/i.test(operationKey)) {
+        return res.status(400).json({message:'An explicit confirmation and a merchant-facing reason (10–500 characters) are required.'});
+    }
+    try {
+        return res.json(await updateMerchantLifecycle({id,adminId:Number(req.user?.id),action,
+            merchantReason:reason.trim(),internalNote:internalNote.trim(),operationKey}));
+    } catch (error) {
+        return res.status(error instanceof LifecycleError ? error.status : 503)
+            .json({message:error instanceof LifecycleError ? error.message : 'The action could not be confirmed. Refresh the merchant status before retrying.'});
+    }
+});
 
 function normalizeBank(value: unknown): string {
     const name = String(value || '')
@@ -108,6 +138,14 @@ router.post(
     async (req, res) => {
         const decision = String(req.body?.decision || '').toLowerCase();
         const reason = String(req.body?.reason || '').trim();
+
+        // PAYVERIFY_LEGACY_APPROVAL_LOCK_V1
+        if (decision === 'approved') {
+            return res.status(409).json({
+                code: 'VERIFIED_LIVE_ACTIVATION_REQUIRED',
+                message: 'Verified live settlement activation is required.'
+            });
+        }
 
         if (
             !['approved', 'rejected'].includes(decision) ||
@@ -214,6 +252,14 @@ router.put(
     '/merchants/:id/settlement',
     verifyJwtMiddleware,
     authorizeRoles(['admin']),
+
+    // PAYVERIFY_LEGACY_SETTLEMENT_LOCK_V1
+    (_req: Request, res: Response) => {
+        res.status(409).json({
+            code: 'VERIFIED_LIVE_ACTIVATION_REQUIRED',
+            message: 'Manual settlement linking is temporarily disabled.'
+        });
+    },
     async (req: Request, res: Response) => {
         const merchantId = Number(req.params.id);
         const adminId = Number((req.user as any)?.id);

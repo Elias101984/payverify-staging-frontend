@@ -45,11 +45,12 @@ export const createPaymentReceipt = async (req: Request, res: Response) => {
         });
 
 
-        if (!payment || !payment.transaction) {
+        const transaction = payment?.get('transaction') as
+            (Transaction & { merchant?: Merchant & { user?: User } }) | undefined;
+        if (!transaction) {
             return res.status(404).json({ message: 'Payment or transaction not found.' });
         }
 
-        const transaction = payment.transaction;
         const merchant = transaction.merchant;
 
         // Ensure we have the merchant email from associated User

@@ -10,7 +10,9 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 import { toast } from 'react-toastify';
+import { Link } from 'react-router-dom';
 import MerchantDetailsDrawer from './MerchantDetailsDrawer';
+import { OperationalBadge } from './MerchantLifecyclePanel';
 
 type BankLite = { bankName?: string | null; accountNumberMasked?: string | null };
 type Merchant = {
@@ -20,6 +22,7 @@ type Merchant = {
     userId?: number | null;
     createdAt?: string;
     bankAccounts?: BankLite[];
+    operational_status?: string;
 };
 
 interface Props {
@@ -37,11 +40,10 @@ const MerchantsModal: React.FC<Props> = ({ open, onClose }) => {
 
     const [loading, setLoading] = useState(false);
     const [rows, setRows] = useState<Merchant[]>([]);
-    const [total, setTotal] = useState<number | null>(null);
 
     const [search, setSearch] = useState('');
     const [page, setPage] = useState(1);
-    const [pageSize] = useState(20);
+    const pageSize = 20;
 
     // Drawer
     const [drawerOpen, setDrawerOpen] = useState(false);
@@ -52,22 +54,12 @@ const MerchantsModal: React.FC<Props> = ({ open, onClose }) => {
         try {
             setLoading(true);
             const scope = isAdmin ? 'all' : 'mine';
-            const params = new URLSearchParams({
-                scope,
-                q: search,
-                page: String(page),
-                limit: String(pageSize),
-            });
-
-            const res = await api.get(`/merchants?${params.toString()}`, {
+            const res = await api.get('/merchants', {
+                params: { scope },
                 headers: { Authorization: `Bearer ${token}` },
             });
 
-            const hdrCount = Number(res.headers?.['x-total-count']);
-            if (Number.isFinite(hdrCount)) setTotal(hdrCount);
-
             const list: Merchant[] = Array.isArray(res.data) ? res.data : (res.data?.rows ?? []);
-            if (typeof res.data?.total === 'number') setTotal(res.data.total);
 
             setRows(list);
         } catch (err: any) {
@@ -81,21 +73,28 @@ const MerchantsModal: React.FC<Props> = ({ open, onClose }) => {
         } finally {
             setLoading(false);
         }
-    }, [open, token, isAdmin, search, page, pageSize, logout]);
+    }, [open, token, isAdmin, logout]);
 
     useEffect(() => {
         fetchMerchants();
     }, [fetchMerchants]);
 
-    const visibleRows = useMemo(() => {
-        if (isAdmin) return rows;
+    const filteredRows = useMemo(() => {
         const uid = (user as any)?.id;
-        return rows.filter(r => !r.userId || r.userId === uid);
-    }, [rows, isAdmin, user]);
+        const term = search.trim().toLowerCase().replace(/^#(?=\d)/, '');
+        return rows.filter(merchant =>
+            (isAdmin || !merchant.userId || merchant.userId === uid) &&
+            (!term || [merchant.id, merchant.name, merchant.email].some(value =>
+                String(value ?? '').toLowerCase().includes(term))));
+    }, [rows, isAdmin, search, user]);
+    const total = filteredRows.length;
+    const pageCount = Math.max(1, Math.ceil(total / pageSize));
+    const currentPage = Math.min(page, pageCount);
+    const visibleRows = filteredRows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
     const exportCSV = () => {
         const headers = ['ID', 'Name', 'Email', 'Bank', 'Acct Mask', 'Created'];
-        const lines = visibleRows.map(m => {
+        const lines = filteredRows.map(m => {
             const bank = m.bankAccounts?.[0]?.bankName ?? '';
             const mask = m.bankAccounts?.[0]?.accountNumberMasked ?? '';
             const created = m.createdAt ? new Date(m.createdAt).toISOString() : '';
@@ -200,6 +199,7 @@ const closeDrawer = () => {
                                         <th>Bank</th>
                                         <th>Acct</th>
                                         <th>Created</th>
+                                        {isAdmin && <th>Account status</th>}
                                         <th style={{ width: 120 }}>Actions</th>
                                     </tr>
                                 </thead>
@@ -214,10 +214,12 @@ const closeDrawer = () => {
                                                 <td>{firstAcct?.bankName ?? '-'}</td>
                                                 <td>{firstAcct?.accountNumberMasked ?? '-'}</td>
                                                 <td>{m.createdAt ? new Date(m.createdAt).toLocaleString() : '-'}</td>
+                                                {isAdmin && <td>{m.operational_status ? <OperationalBadge status={m.operational_status} /> : 'Unavailable'}</td>}
                                                 <td>
                                                     <button className="btn btn-outline-light btn-sm" onClick={() => openDrawer(m)}>
                                                         View
                                                     </button>
+                                                    {isAdmin && <Link className="d-block mt-1" to={'/admin/merchants/'+m.id}>Manage account</Link>}
                                                 </td>
                                             </tr>
                                         );
@@ -227,12 +229,12 @@ const closeDrawer = () => {
 
                             {/* Pagination */}
                             <div className="d-flex justify-content-between align-items-center">
-                                <small className="opacity-75">Page {page}{total ? `   ${total.toLocaleString()} total` : ''}</small>
+                                <small className="opacity-75">Page {currentPage} of {pageCount} · {total.toLocaleString()} total</small>
                                 <div className="d-flex gap-2">
-                                    <button className="btn btn-outline-light btn-sm" onClick={() => setPage(p => Math.max(1, p - 1))} disabled={page <= 1}>
+                                    <button className="btn btn-outline-light btn-sm" onClick={() => setPage(currentPage - 1)} disabled={currentPage <= 1}>
                                         Prev
                                     </button>
-                                    <button className="btn btn-outline-light btn-sm" onClick={() => setPage(p => p + 1)} disabled={visibleRows.length < pageSize}>
+                                    <button className="btn btn-outline-light btn-sm" onClick={() => setPage(currentPage + 1)} disabled={currentPage >= pageCount}>
                                         Next
                                     </button>
                                 </div>

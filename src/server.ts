@@ -20,6 +20,7 @@ import dotenv from "dotenv";
 dotenv.config();
 
 import app from "./app";
+import { startSettlementReconciliationJob } from './jobs/settlementReconciliationJob';
 
 import {
     sequelize,
@@ -88,6 +89,7 @@ const startServer = async (): Promise<void> => {
         // Start HTTP server
         // ---------------------------------------------------------------------
 
+        startSettlementReconciliationJob();
         app.listen(
             PORT,
             "0.0.0.0",

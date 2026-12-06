@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // frontend/src/components/PaymentRequestModal.tsx
 // =============================================================================
 //
@@ -372,6 +372,8 @@ const PaymentRequestModal: React.FC<Props> = ({
             centered
             backdrop="static"
             size="lg"
+            dialogClassName="pv-package-dialog"
+            scrollable
             contentClassName="pv-payment-package-modal"
         >
             <div className="pv-package-motion" aria-hidden="true">
@@ -490,7 +492,232 @@ const PaymentRequestModal: React.FC<Props> = ({
                 @keyframes pvPackageAurora { 0%{transform:translate3d(-2%,-1%,0) scale(1)} 55%{transform:translate3d(3%,2%,0) scale(1.05)} 100%{transform:translate3d(-1%,4%,0) scale(1.02)} }
                 @keyframes pvPackageSheen { 0%,24%{transform:translateX(0) rotate(17deg);opacity:0} 34%{opacity:.75} 58%{transform:translateX(610%) rotate(17deg);opacity:0} 100%{transform:translateX(610%) rotate(17deg);opacity:0} }
                 @keyframes pvPackageDrift { 0%,100%{transform:translate3d(0,0,0);opacity:.18} 40%{transform:translate3d(16px,-20px,0);opacity:.46} 70%{transform:translate3d(-10px,-34px,0);opacity:.28} }
-                @media(max-width:720px){ .pv-package-grid{grid-template-columns:1fr}.pv-package-actions{grid-template-columns:1fr}.pv-primary-action{grid-column:auto}.pv-package-summary h3{font-size:1.65rem} }
+                                /* PAYVERIFY_PACKAGE_RESPONSIVE_V1 */
+
+                .pv-package-dialog {
+                    width: calc(100% - 32px);
+                    max-width: 880px;
+                    margin-left: auto;
+                    margin-right: auto;
+                }
+
+                .pv-payment-package-modal {
+                    width: 100%;
+                    min-width: 0;
+                    max-width: 100%;
+                    box-sizing: border-box;
+                }
+
+                .pv-payment-package-modal *,
+                .pv-payment-package-modal *::before,
+                .pv-payment-package-modal *::after {
+                    box-sizing: border-box;
+                }
+
+                .pv-package-header,
+                .pv-package-footer {
+                    flex-shrink: 0;
+                }
+
+                .pv-package-header .btn-close {
+                    flex-shrink: 0;
+                }
+
+                .pv-package-title {
+                    min-width: 0;
+                    overflow-wrap: anywhere;
+                }
+
+                .pv-package-body {
+                    min-width: 0;
+                    min-height: 0;
+                    overflow-y: auto;
+                    overflow-x: hidden;
+                    container-type: inline-size;
+                    padding: clamp(14px, 3vw, 26px);
+                }
+
+                .pv-package-summary {
+                    flex-wrap: wrap;
+                    gap: 12px;
+                }
+
+                .pv-package-summary > div {
+                    min-width: 0;
+                    overflow-wrap: anywhere;
+                }
+
+                .pv-package-summary h3 {
+                    font-size: clamp(1.5rem, 4vw, 2rem);
+                }
+
+                .pv-package-status {
+                    flex-shrink: 0;
+                }
+
+                .pv-package-grid {
+                    display: grid;
+                    grid-template-columns:
+                        minmax(0, .85fr)
+                        minmax(0, 1.15fr);
+                    gap: 18px;
+                    width: 100%;
+                    min-width: 0;
+                    align-items: stretch;
+                }
+
+                .pv-qr-panel,
+                .pv-package-share {
+                    width: 100%;
+                    min-width: 0;
+                    max-width: 100%;
+                    padding: clamp(12px, 2vw, 22px);
+                    overflow-wrap: anywhere;
+                }
+
+                .pv-qr-shell {
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                    width: 246px;
+                    max-width: 100%;
+                    min-width: 0;
+                    padding: 13px;
+                    margin: 0 auto 13px;
+                }
+
+                .pv-qr-shell canvas {
+                    display: block;
+                    width: 220px !important;
+                    max-width: 100% !important;
+                    height: auto !important;
+                    aspect-ratio: 1 / 1;
+                }
+
+                .pv-qr-panel strong,
+                .pv-qr-panel small {
+                    max-width: 100%;
+                    overflow-wrap: anywhere;
+                }
+
+                .pv-link-box {
+                    width: 100%;
+                    min-width: 0;
+                    max-width: 100%;
+                    white-space: normal;
+                    overflow-wrap: anywhere;
+                    word-break: break-word;
+                    user-select: text;
+                }
+
+                .pv-package-actions {
+                    width: 100%;
+                    min-width: 0;
+                    display: grid;
+                    grid-template-columns:
+                        repeat(2, minmax(0, 1fr));
+                    gap: 10px;
+                }
+
+                .pv-package-actions .btn {
+                    width: 100%;
+                    min-width: 0;
+                    max-width: 100%;
+                    min-height: 44px;
+                    white-space: normal;
+                    overflow-wrap: anywhere;
+                    line-height: 1.35;
+                    padding: 10px 12px;
+                }
+
+                .pv-primary-action {
+                    grid-column: 1 / -1;
+                }
+
+                .pv-package-actions .btn:last-child {
+                    grid-column: 1 / -1;
+                }
+
+                .pv-package-trust {
+                    flex-wrap: wrap;
+                    text-align: center;
+                    overflow-wrap: anywhere;
+                }
+
+                /* Respond to actual modal body width. */
+                @container (max-width: 620px) {
+                    .pv-package-grid {
+                        grid-template-columns: minmax(0, 1fr);
+                    }
+                }
+
+                @container (max-width: 420px) {
+                    .pv-package-actions {
+                        grid-template-columns: minmax(0, 1fr);
+                    }
+
+                    .pv-package-summary {
+                        margin-bottom: 16px;
+                    }
+
+                    .pv-package-trust {
+                        flex-direction: column;
+                        align-items: center;
+                        gap: 6px;
+                    }
+                }
+
+                /* Viewport fallback and mobile dialog sizing. */
+                @media (max-width: 767.98px) {
+                    .pv-package-dialog {
+                        width: calc(100% - 24px);
+                        max-width: calc(100% - 24px);
+                    }
+
+                    .pv-payment-package-modal {
+                        border-radius: 18px;
+                    }
+
+                    .pv-package-grid {
+                        grid-template-columns: minmax(0, 1fr);
+                        gap: 14px;
+                    }
+
+                    .pv-package-title {
+                        font-size: 1.15rem;
+                    }
+
+                    .pv-package-header,
+                    .pv-package-footer {
+                        padding: 12px 16px;
+                    }
+                }
+
+                @media (max-width: 575.98px) {
+                    .pv-package-dialog {
+                        width: calc(100% - 16px);
+                        max-width: calc(100% - 16px);
+                    }
+
+                    .pv-package-body {
+                        padding: 14px;
+                    }
+
+                    .pv-package-actions {
+                        grid-template-columns: minmax(0, 1fr);
+                    }
+
+                    .pv-package-footer .pv-close-action {
+                        width: 100%;
+                        min-height: 44px;
+                    }
+
+                    .pv-package-trust {
+                        flex-direction: column;
+                        align-items: center;
+                        gap: 6px;
+                    }
+                }
                 @media(prefers-reduced-motion:reduce){ .pv-payment-package-modal::before,.pv-payment-package-modal::after,.pv-package-motion span{animation:none!important} }
             `}</style>
         </Modal>

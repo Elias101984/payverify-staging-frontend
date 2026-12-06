@@ -2,6 +2,7 @@
 // src/App.tsx
 // =============================================================================
 
+import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
 
@@ -14,40 +15,53 @@ import 'react-toastify/dist/ReactToastify.css';
 
 import LandingPage from './pages/LandingPage';
 
-import LoginPage from './pages/LoginPage';
-import RegisterPage from './pages/RegisterPage';
-import DashboardPage from './pages/DashboardPage';
-import CommissionManagementPage from './pages/CommissionManagementPage';
-import TransactionsPage from './pages/TransactionsPage';
+const LoginPage = lazy(() => import('./pages/LoginPage'));
+const RegisterPage = lazy(() => import('./pages/RegisterPage'));
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const CommissionManagementPage = lazy(() => import('./pages/CommissionManagementPage'));
+const FinancialDashboardPage = lazy(() => import('./pages/FinancialDashboardPage'));
+const TransactionsPage = lazy(() => import('./pages/TransactionsPage'));
+
+import AdminNotificationCenter from './components/AdminNotificationCenter';
+import Navbar from './components/Navbar';
+import './pages/PayVerifyOnboarding.css';
 
 import ProtectedRoute from './components/ProtectedRoute';
 
-import QRCodeGeneratorPage from './pages/QRCodeGeneratorPage';
-import QRVerificationPage from './pages/QrVerificationPages';
-import ExpiredSessionPage from './pages/ExpiredSessionPage';
-import QRPreviewPage from './pages/QRPreviewPage';
+const QRCodeGeneratorPage = lazy(() => import('./pages/QRCodeGeneratorPage'));
+const QRVerificationPage = lazy(() => import('./pages/QrVerificationPages'));
+const ExpiredSessionPage = lazy(() => import('./pages/ExpiredSessionPage'));
+const QRPreviewPage = lazy(() => import('./pages/QRPreviewPage'));
 
-import AdminTransactionsPage from './pages/adminTransactionPage';
+const AdminTransactionsPage = lazy(() => import('./pages/adminTransactionPage'));
 
-import BankLoginPage from './pages/BankLoginPage';
-import UserRegistration from './pages/UserRegistration';
-import BankRegistrationForm from './pages/BankRegistrationForm';
+const BankLoginPage = lazy(() => import('./pages/BankLoginPage'));
+const UserRegistration = lazy(() => import('./pages/UserRegistration'));
+const BankRegistrationForm = lazy(() => import('./pages/BankRegistrationForm'));
 
-import MerchantCreatedPage from './pages/MerchantCreatedPage';
-import UserProfile from './pages/UserProfile';
-import TransactionDetailsPage from './pages/TransactionDetailsPage';
+const MerchantCreatedPage = lazy(() => import('./pages/MerchantCreatedPage'));
+const UserProfile = lazy(() => import('./pages/UserProfile'));
 
-import BankDashboard from './pages/BankDashboard';
+const OwnershipReviewPage = lazy(() => import('./pages/OwnershipReviewPage'));
+const TransactionDetailsPage = lazy(() => import('./pages/TransactionDetailsPage'));
+
+const BankDashboard = lazy(() => import('./pages/BankDashboard'));
 import BankProtectedRoute from './components/BankProtectedRoute';
 
-import ForgotPasswordPage from './pages/ForgotPasswordPage';
-import ResetPasswordPage from './pages/ResetPasswordPage';
+const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
+const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
 
-import InvoicePayPage from './pages/InvoicePayPage';
+const InvoicePayPage = lazy(() => import('./pages/InvoicePayPage'));
 
-import PurchaseOrderDetailsPage from './pages/PurchaseOrderDetailsPage';
+const PurchaseOrderDetailsPage = lazy(() => import('./pages/PurchaseOrderDetailsPage'));
 
-import VerifyEmailPage from './pages/VerifyEmailPage';
+const VerifyEmailPage = lazy(() => import('./pages/VerifyEmailPage'));
+const ApplicationDirectory = lazy(() => import('./pages/AdminApplicationsPage').then(m => ({default:m.ApplicationDirectory})));
+const ApplicationDetails = lazy(() => import('./pages/AdminApplicationsPage').then(m => ({default:m.ApplicationDetails})));
+const ApplicationReviewPage = lazy(() => import('./pages/ApplicationReviewPage'));
+const MerchantOnboardingPage = lazy(() => import('./pages/MerchantOnboardingPage'));
+const MerchantAccountStatusPage = lazy(() => import('./pages/MerchantAccountStatusPage'));
+const AdminMerchantDetailsPage = lazy(() => import('./pages/AdminMerchantDetailsPage'));
 
 // =============================================================================
 // APP
@@ -61,6 +75,19 @@ const App = () => {
                 autoClose={3000}
             />
 
+            <Suspense fallback={
+                <div
+                    role="status"
+                    aria-live="polite"
+                    style={{
+                        minHeight: '50vh',
+                        display: 'grid',
+                        placeItems: 'center'
+                    }}
+                >
+                    Loading PayVerify...
+                </div>
+            }>
             <Routes>
 
                 {/* =============================================================
@@ -165,7 +192,17 @@ const App = () => {
                    PROTECTED ROUTES
                 ============================================================= */}
 
-                <Route path="/admin/commission" element={<ProtectedRoute><CommissionManagementPage /></ProtectedRoute>} />
+                <Route path="/onboarding/review" element={<ProtectedRoute><ApplicationReviewPage /></ProtectedRoute>} />
+                <Route path="/onboarding/:step?" element={<ProtectedRoute><MerchantOnboardingPage /></ProtectedRoute>} />
+                <Route path="/account-status" element={<ProtectedRoute><MerchantAccountStatusPage /></ProtectedRoute>} />
+                <Route path="/admin/commission" element={<ProtectedRoute><Navbar /><CommissionManagementPage /></ProtectedRoute>} />
+
+                <Route path="/admin/applications" element={<ProtectedRoute><Navbar /><ApplicationDirectory /></ProtectedRoute>} />
+                <Route path="/admin/applications/:id" element={<ProtectedRoute><Navbar /><ApplicationDetails /></ProtectedRoute>} />
+                <Route path="/admin/merchants/:id" element={<ProtectedRoute><Navbar /><AdminMerchantDetailsPage /></ProtectedRoute>} />
+                <Route path="/admin/notifications" element={<ProtectedRoute><Navbar /><AdminNotificationCenter full /></ProtectedRoute>} />
+                <Route path="/admin/ownership" element={<ProtectedRoute><Navbar /><OwnershipReviewPage /></ProtectedRoute>} />
+                <Route path="/financials" element={<ProtectedRoute><Navbar adminOnly /><FinancialDashboardPage /></ProtectedRoute>} />
 
                 <Route
                     path="/dashboard"
@@ -199,7 +236,7 @@ const App = () => {
                     path="/purchase-orders/:id"
                     element={
                         <ProtectedRoute>
-                            <PurchaseOrderDetailsPage />
+                            <Navbar adminOnly /><PurchaseOrderDetailsPage />
                         </ProtectedRoute>
                     }
                 />
@@ -243,7 +280,7 @@ const App = () => {
                     path="/purchase-orders/:id/edit"
                     element={
                         <ProtectedRoute>
-                            <PurchaseOrderDetailsPage />
+                            <Navbar adminOnly /><PurchaseOrderDetailsPage />
                         </ProtectedRoute>
                     }
                 />
@@ -271,7 +308,7 @@ const App = () => {
                     path="/profile"
                     element={
                         <ProtectedRoute>
-                            <UserProfile />
+                            <Navbar adminOnly /><UserProfile />
                         </ProtectedRoute>
                     }
                 />
@@ -312,6 +349,7 @@ const App = () => {
                 />
 
             </Routes>
+            </Suspense>
         </>
     );
 };

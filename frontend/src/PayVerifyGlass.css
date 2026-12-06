@@ -1,0 +1,329 @@
+/* =====================================================
+   PAYVERIFY - UNIFIED PREMIUM GLASS DESIGN
+   ===================================================== */
+
+body .pv-financial-gloss,
+body .pv-po-modal {
+    --pv-text: #edf4ff;
+    --pv-muted: #b1c3df;
+    --pv-border: rgba(157,190,240,.24);
+    --pv-glass: linear-gradient(
+        155deg,
+        rgba(115,148,202,.25),
+        rgba(20,34,58,.94) 65%
+    );
+    color: var(--pv-text);
+    color-scheme: dark;
+}
+
+/* Financial reporting workspace */
+
+body .pv-financial-gloss {
+    padding: clamp(18px,3vw,36px) !important;
+    min-height: 85vh;
+    border-radius: 22px;
+    background:
+        radial-gradient(
+            ellipse at top right,
+            rgba(48,106,225,.19),
+            transparent 55%
+        ),
+        linear-gradient(145deg,#14233d,#080f20)
+        !important;
+}
+
+/* Shared glass surfaces */
+
+body .pv-financial-gloss .card,
+body .pv-po-modal .modal-content,
+body .modal-dialog.pv-po-modal .modal-content {
+    color: var(--pv-text) !important;
+    background: var(--pv-glass) !important;
+    border: 1px solid var(--pv-border) !important;
+    border-radius: 20px !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.16),
+        0 16px 40px rgba(0,0,0,.28)
+        !important;
+    backdrop-filter: blur(22px) saturate(140%);
+    -webkit-backdrop-filter: blur(22px) saturate(140%);
+}
+
+/* Financial tiles */
+
+body .pv-financial-gloss .row .card {
+    min-height: 125px;
+    transition: transform .2s ease,
+                box-shadow .2s ease;
+}
+
+body .pv-financial-gloss .row .card:hover {
+    transform: translateY(-3px);
+    box-shadow:
+        0 15px 35px rgba(0,0,0,.35),
+        0 0 20px rgba(65,130,255,.15)
+        !important;
+}
+
+body .pv-financial-gloss .card-body {
+    padding: 22px !important;
+}
+
+body .pv-financial-gloss h2,
+body .pv-financial-gloss h4,
+body .pv-financial-gloss h5,
+body .pv-po-modal .modal-title {
+    color: #f3f7ff !important;
+    font-weight: 700;
+}
+
+body .pv-financial-gloss .card h4 {
+    font-size: clamp(24px,2.5vw,32px);
+    font-variant-numeric: tabular-nums;
+}
+
+body .pv-financial-gloss .text-muted,
+body .pv-financial-gloss .text-secondary,
+body .pv-po-modal .text-muted,
+body .pv-po-modal .text-secondary {
+    color: var(--pv-muted) !important;
+}
+
+body .pv-financial-gloss .alert-info {
+    color: #c2d8fa !important;
+    background: rgba(60,120,220,.10) !important;
+    border: 1px solid rgba(110,160,240,.25);
+    border-radius: 14px;
+    line-height: 1.7;
+}
+
+/* Purchase Orders modal */
+
+body .pv-po-modal .modal-dialog,
+body .modal-dialog.pv-po-modal {
+    width: calc(100vw - 40px);
+    max-width: 1440px !important;
+}
+
+body .pv-po-modal .modal-content {
+    background: linear-gradient(
+        145deg,
+        rgba(38,56,86,.90),
+        rgba(10,20,38,.94)
+    ) !important;
+    overflow: hidden;
+}
+
+body .pv-po-modal .modal-header,
+body .pv-po-modal .modal-footer {
+    color: #edf4ff !important;
+    background: rgba(255,255,255,.035) !important;
+    border-color: var(--pv-border) !important;
+    padding: 18px 24px;
+}
+
+body .pv-po-modal .modal-body {
+    background: transparent !important;
+    padding: 20px;
+    max-height: 72vh;
+    overflow-y: auto;
+}
+
+body .pv-po-modal .btn-close {
+    filter: invert(1);
+}
+
+/* Transparent tables - override Bootstrap cells */
+
+body .pv-financial-gloss .table,
+body .pv-po-modal .table {
+    --bs-table-bg: transparent !important;
+    --bs-table-color: #edf4ff !important;
+    --bs-table-border-color: rgba(157,190,240,.16);
+    --bs-table-striped-bg: rgba(255,255,255,.025);
+    --bs-table-striped-color: #edf4ff;
+    --bs-table-hover-bg: rgba(75,135,235,.10);
+    --bs-table-hover-color: #ffffff;
+
+    color: #edf4ff !important;
+    background: transparent !important;
+    margin-bottom: 0;
+}
+
+body .pv-financial-gloss .table > :not(caption) > * > *,
+body .pv-po-modal .table > :not(caption) > * > * {
+    background-color: transparent !important;
+    color: #edf4ff !important;
+    border-color: rgba(157,190,240,.16) !important;
+    box-shadow: none !important;
+    vertical-align: middle !important;
+    padding: 14px 12px !important;
+}
+
+body .pv-financial-gloss .table thead th,
+body .pv-po-modal .table thead th {
+    color: #b7cbea !important;
+    background: rgba(120,160,225,.08) !important;
+    font-size: .78rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .025em;
+}
+
+body .pv-financial-gloss .table tbody tr:hover > *,
+body .pv-po-modal .table tbody tr:hover > * {
+    background-color: rgba(75,135,235,.09) !important;
+}
+
+body .pv-po-modal .table tbody tr,
+body .pv-po-modal .table tbody td {
+    height: auto !important;
+}
+
+body .pv-po-modal .table td .btn {
+    margin: 3px 0;
+    font-size: .8rem;
+    padding: 7px 12px;
+}
+
+body .pv-financial-gloss .table-responsive,
+body .pv-po-modal .table-responsive {
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: #536d96 transparent;
+}
+
+/* Glass inputs */
+
+body .pv-po-modal .form-control,
+body .pv-po-modal .form-select {
+    color: #edf4ff !important;
+    background-color: rgba(7,16,33,.50) !important;
+    border: 1px solid var(--pv-border) !important;
+    border-radius: 12px !important;
+    min-height: 42px;
+}
+
+body .pv-po-modal .form-control::placeholder {
+    color: #9eb2d0 !important;
+}
+
+body .pv-po-modal select option {
+    background: #172741;
+    color: #edf4ff;
+}
+
+/* Payment and settlement indicators */
+
+body .pv-financial-gloss .text-success,
+body .pv-po-modal .text-success {
+    color: #6ee7b7 !important;
+}
+
+body .pv-financial-gloss .text-warning,
+body .pv-po-modal .text-warning {
+    color: #fcd34d !important;
+}
+
+body .pv-po-modal .badge.bg-success {
+    background: rgba(16,185,129,.20) !important;
+    color: #86efac !important;
+}
+
+body .pv-po-modal .badge.bg-warning {
+    background: rgba(245,183,55,.20) !important;
+    color: #ffda85 !important;
+}
+
+body .pv-po-modal .badge.bg-primary {
+    background: rgba(59,130,246,.25) !important;
+    color: #bfdbfe !important;
+}
+
+/* Unified buttons */
+
+body .pv-financial-gloss .btn,
+body .pv-po-modal .btn {
+    border-radius: 10px !important;
+    font-weight: 600;
+}
+
+body .pv-financial-gloss .btn-primary,
+body .pv-po-modal .btn-primary {
+    background: linear-gradient(
+        135deg,#438bff,#2453c8
+    ) !important;
+    border-color: rgba(145,190,255,.40) !important;
+    color: #ffffff !important;
+    box-shadow: 0 5px 18px rgba(36,100,240,.22);
+}
+
+body .pv-financial-gloss .btn-outline-secondary,
+body .pv-po-modal .btn-outline-secondary,
+body .pv-po-modal .btn-outline-primary {
+    color: #c7dcff !important;
+    border-color: rgba(145,181,235,.38) !important;
+    background: rgba(255,255,255,.04) !important;
+}
+
+body .pv-po-modal .btn-outline-danger {
+    color: #fda4af !important;
+    border-color: rgba(251,113,133,.45) !important;
+    background: rgba(190,24,60,.08) !important;
+}
+
+body .pv-po-modal .btn:focus-visible,
+body .pv-financial-gloss .btn:focus-visible {
+    outline: 2px solid #93c5fd;
+    outline-offset: 3px;
+}
+
+/* Mobile layout */
+
+@media(max-width:768px) {
+    body .pv-financial-gloss {
+        padding: 14px !important;
+    }
+
+    body .pv-po-modal .modal-dialog,
+    body .modal-dialog.pv-po-modal {
+        width: calc(100vw - 20px);
+        max-width: calc(100vw - 20px) !important;
+        margin: 10px auto;
+    }
+
+    body .pv-po-modal .modal-body {
+        padding: 12px;
+    }
+
+    body .pv-po-modal .modal-header,
+    body .pv-po-modal .modal-footer {
+        padding: 14px;
+    }
+
+    body .pv-po-modal .modal-body > .d-flex {
+        flex-wrap: wrap;
+    }
+
+    body .pv-financial-gloss .card-body {
+        padding: 16px !important;
+    }
+}
+
+@media(prefers-reduced-motion:reduce) {
+    body .pv-financial-gloss .row .card {
+        transition: none;
+    }
+
+    body .pv-financial-gloss .row .card:hover {
+        transform: none;
+    }
+}
+
+@media(prefers-reduced-transparency:reduce) {
+    body .pv-financial-gloss .card,
+    body .pv-po-modal .modal-content {
+        background: #172741 !important;
+        backdrop-filter: none !important;
+    }
+}

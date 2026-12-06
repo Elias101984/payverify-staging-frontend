@@ -1,4 +1,4 @@
-﻿// src/pages/UserRegistration.tsx
+// src/pages/UserRegistration.tsx
 
 import React, {
     useEffect,
@@ -19,8 +19,6 @@ import {
     faLock,
     faEye,
     faEyeSlash,
-    faLandmark,
-    faHashtag,
 } from '@fortawesome/free-solid-svg-icons';
 
 import { registerUser } from '../services/api';
@@ -64,14 +62,8 @@ const UserRegistration: React.FC = () => {
     const [businessName, setBusinessName] =
         useState('');
 
-    const [cacNumber, setCacNumber] =
-        useState('');
-
-    const [bankName, setBankName] =
-        useState('');
-
-    const [accountNumber, setAccountNumber] =
-        useState('');
+    const [representativeName, setRepresentativeName] = useState('');
+    const [phone, setPhone] = useState('+234');
 
     const [email, setEmail] =
         useState('');
@@ -104,6 +96,14 @@ const UserRegistration: React.FC = () => {
     // -------------------------------------------------------------------------
     // Turnstile state
     // -------------------------------------------------------------------------
+
+    const [ageEligibilityConfirmed, setAgeEligibilityConfirmed] =
+        useState(false);
+
+    const [
+        authorizedRepresentativeConfirmed,
+        setAuthorizedRepresentativeConfirmed
+    ] = useState(false);
 
     const [captchaToken, setCaptchaToken] =
         useState<string | null>(null);
@@ -223,7 +223,7 @@ const UserRegistration: React.FC = () => {
 
                     theme: 'dark',
 
-                    appearance: 'always',
+                    appearance: 'interaction-only',
 
                     callback: (
                         token: string
@@ -300,36 +300,10 @@ const UserRegistration: React.FC = () => {
 
     const validate =
         (): string | null => {
-            if (!businessName.trim()) {
-                return 'Business name is required.';
-            }
-
-            if (!cacNumber.trim()) {
-                return 'CAC / RC number is required.';
-            }
-
-            if (!bankName.trim()) {
-                return 'Bank name is required.';
-            }
-
-            const normalizedAccountNumber =
-                accountNumber.replace(
-                    /\s/g,
-                    ''
-                );
-
-            if (!normalizedAccountNumber) {
-                return 'Account number is required.';
-            }
-
-            if (
-                !/^\d{10}$/.test(
-                    normalizedAccountNumber
-                )
-            ) {
-                return 'Please enter a valid 10-digit Nigerian bank account number.';
-            }
-
+            const validName = (v: string) => v.trim().length >= 2 && v.trim().length <= 200 && !/[<>\u0000-\u001f\u007f-\u009f]/u.test(v);
+            if (!validName(businessName) || !validName(representativeName)) return 'Enter valid business and representative names (2-200 characters).';
+            if (!/^\+[1-9]\d{7,14}$/.test(phone.trim())) return 'Enter a valid international phone number.';
+            if (email.length > 254) return 'Email is too long.';
             if (!email.trim()) {
                 return 'Email is required.';
             }
@@ -346,8 +320,8 @@ const UserRegistration: React.FC = () => {
                 return 'Password is required.';
             }
 
-            if (password.length < 8) {
-                return 'Password should be at least 8 characters.';
+            if (Array.from(password).length < 15 || new TextEncoder().encode(password).length > 72) {
+                return 'Password must contain at least 15 characters and at most 72 UTF-8 bytes.';
             }
 
             if (
@@ -379,6 +353,16 @@ const UserRegistration: React.FC = () => {
         setError(null);
         setOk(false);
 
+        if (
+            !ageEligibilityConfirmed ||
+            !authorizedRepresentativeConfirmed
+        ) {
+            setError(
+                'Please confirm your age eligibility and authority to represent this business.'
+            );
+            return;
+        }
+
         const validationError =
             validate();
 
@@ -399,6 +383,9 @@ const UserRegistration: React.FC = () => {
             setSubmitting(true);
 
             await registerUser({
+                ageEligibilityConfirmed,
+                authorizedRepresentativeConfirmed,
+                eligibilityVersion: '1.0',
                 name:
                     businessName.trim(),
 
@@ -409,18 +396,8 @@ const UserRegistration: React.FC = () => {
 
                 password,
 
-                cac_number:
-                    cacNumber.trim(),
-
-                bank_name:
-                    bankName.trim(),
-
-                account_number:
-                    accountNumber.replace(
-                        /\s/g,
-                        ''
-                    ),
-
+                representative_name: representativeName.trim(),
+                phone: phone.trim(),
                 captchaToken,
             });
 
@@ -434,7 +411,7 @@ navigate(
         } catch (err: any) {
             console.error(
                 '[Registration] Registration failed',
-                err
+                'Request failed'
             );
 
             setError(
@@ -461,7 +438,7 @@ navigate(
                 }}
             >
                 <div
-                    className="container"
+                    className="container pv-registration-form"
                     style={{
                         maxWidth: 640,
                     }}
@@ -521,7 +498,7 @@ navigate(
                                                         .value
                                                 )
                                             }
-                                            autoComplete="organization"
+                                            autoComplete="organization" maxLength={200}
                                             disabled={
                                                 submitting
                                             }
@@ -529,155 +506,18 @@ navigate(
                                         />
                                     </div>
                                 </div>
-
-                                {/* CAC */}
-
-                                <div className="col-12 col-md-6">
-                                    <label
-                                        htmlFor="cac-number"
-                                        className="form-label text-light fw-semibold"
-                                    >
-                                        CAC / RC Number
-                                    </label>
-
-                                    <div className="input-group">
-                                        <span className="input-group-text">
-                                            <FontAwesomeIcon
-                                                icon={
-                                                    faHashtag
-                                                }
-                                            />
-                                        </span>
-
-                                        <input
-                                            id="cac-number"
-                                            type="text"
-                                            className="form-control"
-                                            placeholder="RC1234567"
-                                            value={
-                                                cacNumber
-                                            }
-                                            onChange={(
-                                                event
-                                            ) =>
-                                                setCacNumber(
-                                                    event
-                                                        .target
-                                                        .value
-                                                )
-                                            }
-                                            disabled={
-                                                submitting
-                                            }
-                                            required
-                                        />
-                                    </div>
-                                </div>
-
-                                {/* BANK */}
-
-                                <div className="col-12 col-md-6">
-                                    <label
-                                        htmlFor="bank-name"
-                                        className="form-label text-light fw-semibold"
-                                    >
-                                        Bank Name
-                                    </label>
-
-                                    <div className="input-group">
-                                        <span className="input-group-text">
-                                            <FontAwesomeIcon
-                                                icon={
-                                                    faLandmark
-                                                }
-                                            />
-                                        </span>
-
-                                        <input
-                                            id="bank-name"
-                                            type="text"
-                                            className="form-control"
-                                            placeholder="Bank name"
-                                            value={
-                                                bankName
-                                            }
-                                            onChange={(
-                                                event
-                                            ) =>
-                                                setBankName(
-                                                    event
-                                                        .target
-                                                        .value
-                                                )
-                                            }
-                                            disabled={
-                                                submitting
-                                            }
-                                            required
-                                        />
-                                    </div>
-                                </div>
-
-                                {/* ACCOUNT NUMBER */}
 
                                 <div className="col-12">
-                                    <label
-                                        htmlFor="account-number"
-                                        className="form-label text-light fw-semibold"
-                                    >
-                                        Business Bank Account Number
-                                    </label>
-
-                                    <div className="input-group">
-                                        <span className="input-group-text">
-                                            <FontAwesomeIcon
-                                                icon={
-                                                    faHashtag
-                                                }
-                                            />
-                                        </span>
-
-                                        <input
-                                            id="account-number"
-                                            type="text"
-                                            inputMode="numeric"
-                                            maxLength={
-                                                10
-                                            }
-                                            className="form-control"
-                                            placeholder="10-digit account number"
-                                            value={
-                                                accountNumber
-                                            }
-                                            onChange={(
-                                                event
-                                            ) => {
-                                                const value =
-                                                    event
-                                                        .target
-                                                        .value
-                                                        .replace(
-                                                            /\D/g,
-                                                            ''
-                                                        )
-                                                        .slice(
-                                                            0,
-                                                            10
-                                                        );
-
-                                                setAccountNumber(
-                                                    value
-                                                );
-                                            }}
-                                            autoComplete="off"
-                                            disabled={
-                                                submitting
-                                            }
-                                            required
-                                        />
-                                    </div>
+                                    <label htmlFor="representative-name" className="form-label text-light fw-semibold">Owner or authorized representative</label>
+                                    <input id="representative-name" className="form-control" autoComplete="name" maxLength={200} value={representativeName} onChange={event => setRepresentativeName(event.target.value)} disabled={submitting} required />
+                                    <small className="text-light-50">Bank details will be provided after email verification.</small>
                                 </div>
 
+                                <div className="col-12">
+                                    <label htmlFor="merchant-phone" className="form-label text-light fw-semibold">Phone number</label>
+                                    <input id="merchant-phone" type="tel" autoComplete="tel" className="form-control" value={phone} onChange={e => setPhone(e.target.value)} maxLength={16} required disabled={submitting} />
+                                    <small className="text-light-50">Include country code, e.g. +2348012345678.</small>
+                                </div>
                                 {/* EMAIL */}
 
                                 <div className="col-12">
@@ -801,7 +641,7 @@ navigate(
                                     </div>
 
                                     <small className="text-light-50">
-                                        Minimum 8 characters.
+                                        Minimum 15 characters (maximum 72 UTF-8 bytes).
                                     </small>
                                 </div>
 
@@ -883,7 +723,88 @@ navigate(
                                     </div>
                                 </div>
 
-                                {/* TURNSTILE */}
+                                {/* PAYVERIFY MERCHANT ELIGIBILITY */}
+
+<div className="col-12">
+    <section
+        aria-labelledby="pv-eligibility-title"
+        style={{
+            border: '1px solid rgba(128,128,128,.35)',
+            borderRadius: 14,
+            padding: 18
+        }}
+    >
+        <div className="d-flex align-items-center gap-3 mb-3">
+            <span style={{
+                border: '2px solid currentColor',
+                borderRadius: '50%',
+                width: 48,
+                height: 48,
+                flexShrink: 0,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
+                fontWeight: 700
+            }}>
+                18+
+            </span>
+
+            <div>
+                <strong id="pv-eligibility-title">
+                    Merchant eligibility
+                </strong>
+                <div className="small">
+                    You must be at least 18 years old
+                    to register a PayVerify merchant account.
+                </div>
+            </div>
+        </div>
+
+        <label className="d-flex align-items-start gap-2 mb-3">
+            <input
+                type="checkbox"
+                className="form-check-input flex-shrink-0"
+                checked={ageEligibilityConfirmed}
+                disabled={submitting || ok}
+                required
+                onChange={event =>
+                    setAgeEligibilityConfirmed(
+                        event.target.checked
+                    )
+                }
+            />
+            <span>
+                I confirm that I am at least 18 years old.
+            </span>
+        </label>
+
+        <label className="d-flex align-items-start gap-2">
+            <input
+                type="checkbox"
+                className="form-check-input flex-shrink-0"
+                checked={authorizedRepresentativeConfirmed}
+                disabled={submitting || ok}
+                required
+                onChange={event =>
+                    setAuthorizedRepresentativeConfirmed(
+                        event.target.checked
+                    )
+                }
+            />
+            <span>
+                I confirm that I am authorized to register
+                and represent this business.
+            </span>
+        </label>
+
+        <p className="small mt-3 mb-0">
+            Registration is subject to verification
+            and administrator approval.
+        </p>
+    </section>
+</div>
+
+{/* TURNSTILE */}
 
                                 <div className="col-12">
                                     {!TURNSTILE_SITE_KEY ? (
@@ -939,7 +860,9 @@ navigate(
                                             submitting ||
                                             ok ||
                                             !captchaToken ||
-                                            !TURNSTILE_SITE_KEY
+                                            !TURNSTILE_SITE_KEY ||
+                                            !ageEligibilityConfirmed ||
+                                            !authorizedRepresentativeConfirmed
                                         }
                                     >
                                         {submitting

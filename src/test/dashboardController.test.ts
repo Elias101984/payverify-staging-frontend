@@ -11,8 +11,8 @@ import Transaction from '../models/Transaction';
 import { Request, Response } from 'express';
 
 // Mock models
-jest.mock('../../models/Merchant');
-jest.mock('../../models/Transaction');
+jest.mock('../models/Merchant');
+jest.mock('../models/Transaction');
 
 describe('dashboardController.getDashboardStats', () => {
     let req: Partial<Request>;
@@ -48,7 +48,7 @@ describe('dashboardController.getDashboardStats', () => {
         await getDashboardStats(req as Request, res as Response);
 
         expect(statusMock).toHaveBeenCalledWith(401);
-        expect(jsonMock).toHaveBeenCalledWith({ message: 'Unauthorized: user not found' });
+        expect(jsonMock).toHaveBeenCalledWith({ message: 'Unauthorized: user not found or no role' });
     });
 
     it('should return 404 if merchant not found for user', async () => {

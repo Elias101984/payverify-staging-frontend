@@ -1,4 +1,5 @@
-﻿// src/components/CreateTransactionForm.tsx
+import { getAccessToken } from '../services/api';
+// src/components/CreateTransactionForm.tsx
 
 /**
  * CreateTransactionForm
@@ -60,7 +61,7 @@ const CreateTransactionForm = ({ onTransactionCreated }: Props) => {
 
     // -------------------- Fetch Merchants for Current User --------------------
     useEffect(() => {
-        const token = localStorage.getItem('token');
+        const token = getAccessToken();
         if (!token) return; // Skip fetch if user is not authenticated
 
         setLoadingMerchants(true);
@@ -98,7 +99,7 @@ const CreateTransactionForm = ({ onTransactionCreated }: Props) => {
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
 
-        const token = localStorage.getItem('token');
+        const token = getAccessToken();
         if (!token) {
             // Redirect unauthenticated users to login
             navigate('/login');

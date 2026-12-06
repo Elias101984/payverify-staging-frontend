@@ -1,6 +1,7 @@
-﻿import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
+import MerchantLifecyclePanel from './MerchantLifecyclePanel';
 
 type BankLite = {
     bankName?: string | null;
@@ -11,6 +12,8 @@ type Merchant = {
     id: number;
     name: string;
     email?: string | null;
+    phone?: string | null;
+    representative_name?: string | null;
     userId?: number | null;
     createdAt?: string | Date;
     bank_name?: string | null;
@@ -157,11 +160,14 @@ const MerchantDetailsDrawer: React.FC<Props> = ({
 
                 <div className="p-3" style={{ overflowY: 'auto' }}>
                     <Detail label="Name" value={merchant.name} />
-                    <Detail label="Email" value={merchant.email || '-'} />
+                    <Detail label="Email" value={merchant.email || 'Not provided'} />
+                    <Detail label="Phone" value={merchant.phone || 'Not provided'} />
+                    <Detail label="Representative" value={merchant.representative_name || 'Not provided'} />
                     <Detail label="Merchant ID" value={`#${merchant.id}`} />
                     <Detail label="Created" value={created} />
                     <Detail label="Primary Bank" value={bankName} />
                     <Detail label="Account" value={acctMasked} />
+                    {isAdmin && <MerchantLifecyclePanel merchantId={merchant.id} compact />}
 
                     {isAdmin && merchant.paystack_subaccount_code && (
                         <div className="alert alert-success mt-4" role="status">

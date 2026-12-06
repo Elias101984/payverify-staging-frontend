@@ -21,7 +21,7 @@ export async function validateTurnstile(req: Request, res: Response, next: NextF
     if (!requireTurnstile) return next();
 
     const token = req.body?.captchaToken;
-    if (!token) return res.status(400).json({ message: 'Captcha token is required.' });
+    if (typeof token !== 'string' || !token.trim() || token.length > 2048) return res.status(400).json({ message: 'Captcha token is required.' });
 
     const secret = process.env.TURNSTILE_SECRET_KEY;
     if (!secret) return res.status(500).json({ message: 'Captcha not configured on server.' });
@@ -29,6 +29,7 @@ export async function validateTurnstile(req: Request, res: Response, next: NextF
     try {
         const resp = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
             method: 'POST',
+            signal: AbortSignal.timeout(8000),
             headers: { 'content-type': 'application/x-www-form-urlencoded' },
             body: new URLSearchParams({
                 secret,              // your server secret
@@ -37,9 +38,15 @@ export async function validateTurnstile(req: Request, res: Response, next: NextF
             })
         });
 
+        if (!resp.ok) {
+            return res.status(503).json({
+                message: 'Security verification temporarily unavailable.'
+            });
+        }
+
         const data = (await resp.json()) as TurnstileVerifyResponse;
 
-        if (!data.success) {
+        if (data.success !== true) {
             // Optional: log details to help debug domain/keys
             console.warn('Turnstile verification failed', {
                 hostname: data.hostname,
@@ -51,7 +58,7 @@ export async function validateTurnstile(req: Request, res: Response, next: NextF
         // Optionally inspect data.action / data.hostname here
         return next();
     } catch (err) {
-        console.error('Turnstile verify error:', err);
+        console.error('Turnstile verification request failed');
         return res.status(400).json({ message: 'Unable to verify captcha.' });
     }
 }

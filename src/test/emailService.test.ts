@@ -1,44 +1,29 @@
-
 import * as emailService from '../services/emailService';
-import sgMail from '@sendgrid/mail';
+import { createAuditLog } from '../services/auditService';
+import { Resend } from 'resend';
 
-jest.mock('@sendgrid/mail', () => ({
-    setApiKey: jest.fn(),
-    send: jest.fn(),
-}));
+jest.mock('../services/auditService');
 
-describe('EmailService - sendConfirmationEmail', () => {
-    beforeEach(() => {
-        jest.clearAllMocks();
+const send = (Resend as unknown as jest.Mock).mock.results[0].value.emails.send as jest.Mock;
+
+describe('sendConfirmationEmail', () => {
+    afterEach(() => send.mockReset());
+
+    it('sends confirmation through Resend and audits acceptance', async () => {
+        send.mockResolvedValue({ data: { id: 'fixture-accepted' }, error: null });
+        await emailService.sendConfirmationEmail('test@example.test', 'Fixture subject', '<p>Fixture content</p>');
+        expect(send).toHaveBeenCalledWith(expect.objectContaining({
+            to: 'test@example.test',
+            from: 'PayVerify <fixture@example.test>',
+            subject: 'Fixture subject',
+            html: expect.stringContaining('Fixture content')
+        }));
+        expect(createAuditLog).toHaveBeenCalledWith(expect.objectContaining({ action: 'EMAIL_CONF_SENT' }));
     });
 
-    it('should send email with correct parameters', async () => {
-        const to = 'test@example.com';
-        const subject = 'Test Subject';
-        const html = '<p>Test HTML Content</p>';
-
-        await emailService.sendConfirmationEmail(to, subject, html);
-
-        expect(sgMail.send).toHaveBeenCalledWith({
-            to,
-            from: process.env.NOTIFY_FROM_EMAIL,
-            subject,
-            html,
-        });
-    });
-
-    it('should handle errors gracefully', async () => {
-        const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => { });
-        const to = 'fail@example.com';
-        const subject = 'Fail Subject';
-        const html = '<p>Should fail</p>';
-
-        (sgMail.send as jest.Mock).mockRejectedValue(new Error('Send failed'));
-
-        await emailService.sendConfirmationEmail(to, subject, html);
-
-        expect(consoleSpy).toHaveBeenCalledWith(' Failed to send email:', expect.any(Error));
-
-        consoleSpy.mockRestore();
+    it('reports provider rejection to its caller', async () => {
+        send.mockResolvedValue({ data: null, error: { message: 'Rejected fixture' } });
+        await expect(emailService.sendConfirmationEmail('test@example.test', 'Fixture failure', 'Fixture content'))
+            .rejects.toThrow('Failed to send confirmation email');
     });
 });

@@ -5,6 +5,8 @@ import {
 } from '../controllers/dashboardController';
 import { verifyJwtMiddleware } from '../middlewares/authMiddleware';
 
+import { getDashboardFinancials } from '../controllers/financialDashboardController';
+
 const router = express.Router();
 
 /**
@@ -32,5 +34,7 @@ const router = express.Router();
  */
 router.get('/dashboard', verifyJwtMiddleware, getDashboardStats);
 router.get('/dashboard/operations', verifyJwtMiddleware, getDashboardOperations);
+
+router.get('/dashboard/financials', verifyJwtMiddleware, getDashboardFinancials);
 
 export default router;

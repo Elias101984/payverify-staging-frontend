@@ -1,3 +1,4 @@
+import settlementOwnershipRoutes from './routes/settlementOwnershipRoutes';
 
 // =====================================================================================
 // src/app.ts
@@ -48,6 +49,7 @@ import bankAuthRoutes from "./routes/bankAuthRoutes";
 import userRoutes from "./routes/userRoutes";
 import analyticsRoutes from "./routes/analyticsRoutes";
 import refundRoutes from "./routes/refundRoutes";
+import refundWorkflowRoutes from "./routes/refundWorkflowRoutes";
 import disputeRoutes from "./routes/disputeRoutes";
 import aiRoutes from "./routes/aiRoutes";
 import bankMerchantRoutes from "./routes/bankMerchantRoutes";
@@ -68,6 +70,14 @@ import publicInvoiceRoutes from "./routes/publicInvoiceRoutes";
 // =====================================================================================
 
 const app = express();
+
+app.disable("x-powered-by");
+
+app.use("/api", (_req, res, next) => {
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("Referrer-Policy", "no-referrer");
+    next();
+});
 
 const isProduction =
     process.env.NODE_ENV === "production";
@@ -258,11 +268,7 @@ app.use(
 // =====================================================================================
 
 app.use(
-    morgan(
-        isProduction
-            ? "combined"
-            : "dev"
-    )
+    morgan(":method :status :response-time ms")
 );
 
 
@@ -342,6 +348,8 @@ app.use(
 // MERCHANT / APPLICATION ROUTES
 // =====================================================================================
 
+app.use('/api/settlement-ownership', settlementOwnershipRoutes);
+
 app.use(
     "/api/merchants",
     merchantRoutes
@@ -353,6 +361,7 @@ app.use(
 );
 
 app.use("/api/admin/commission", commissionAdminRoutes);
+app.use("/api/refund-workflow", refundWorkflowRoutes);
 
 app.use(
     "/api/transactions",
@@ -491,8 +500,8 @@ app.use(
     ) => {
 
         return res.status(404).json({
-            error: "Not found",
-            path: req.path
+            error: "Not found"
+
         });
     }
 );
@@ -514,10 +523,7 @@ app.use(
         _next: NextFunction
     ) => {
 
-        console.error(
-            "Unhandled API error:",
-            error.message
-        );
+        console.error("Unhandled API error");
 
 
         if (

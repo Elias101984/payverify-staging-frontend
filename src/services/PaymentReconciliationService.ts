@@ -1,4 +1,4 @@
-import { Transaction as SequelizeTransaction } from 'sequelize';
+import { QueryTypes, Transaction as SequelizeTransaction } from 'sequelize';
 
 import { sequelize } from '../config/db';
 import { Invoice } from '../models/Invoice';
@@ -42,6 +42,16 @@ export class PaymentReconciliationService {
             return { paid: true, transitioned: false, invoice, intent };
         }
 
+        const gatewayMode = this.paystack.getGatewayEnvironment();
+        const [attempt] = await sequelize.query<{ gateway_environment: string }>(
+            `SELECT gateway_environment FROM checkout_initializations
+             WHERE gateway_reference = :reference AND payment_intent_id = :intentId`, {
+                type: QueryTypes.SELECT, replacements: { reference: candidateReference, intentId: intent.id }
+            }
+        );
+        if (attempt?.gateway_environment !== gatewayMode) {
+            throw new Error('Checkout gateway environment could not be confirmed');
+        }
         const verified = await this.paystack.verifyTransaction(candidateReference);
         if (verified.status !== true || verified.data?.status !== 'success') {
             return { paid: false, transitioned: false, invoice, intent };
@@ -53,6 +63,7 @@ export class PaymentReconciliationService {
 
         if (
             verified.data.reference !== candidateReference ||
+            verified.data.domain !== gatewayMode ||
             metadataInvoiceId !== Number(invoice.id) ||
             verified.data.currency !== 'NGN' ||
             Number(verified.data.amount) !== expectedKobo ||
@@ -109,6 +120,7 @@ export class PaymentReconciliationService {
                     amountKobo: expectedKobo,
                     currency: verified.data.currency,
                     verifiedAt: paidAt,
+                    gatewayFeeKobo: verified.data.fees,
                 },
                 dbTransaction
             );

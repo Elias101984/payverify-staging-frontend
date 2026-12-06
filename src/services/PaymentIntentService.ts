@@ -1,4 +1,5 @@
-﻿// =============================================================================
+﻿import { checkoutExpiresAt } from './CheckoutExpiryPolicy';
+// =============================================================================
 // src/services/PaymentIntentService.ts
 // PaymentIntentService — IDEMPOTENT PAYMENT REQUEST VERSION
 // =============================================================================
@@ -126,17 +127,6 @@ export class PaymentIntentService {
             "http://localhost:5173"
         ).replace(/\/+$/, "");
 
-        // ========================================================
-        // DEBUG
-        // Remove after production verification
-        // ========================================================
-        console.log("========== PAYMENT LINK DEBUG ==========");
-        console.log("FRONTEND_URL:", process.env.FRONTEND_URL);
-        console.log("Resolved frontendUrl:", frontendUrl);
-        console.log("Purchase Order:", purchaseOrderId);
-        console.log("========================================");
-
-
         let intent = await PaymentIntent.findOne({
             where: {
                 purchase_order_id: purchaseOrderId
@@ -161,7 +151,6 @@ export class PaymentIntentService {
                 customer_phone: purchaseOrder.customerPhone || null
             });
 
-            console.log("Created Payment Link:", intent.payment_link);
 
         } else {
 
@@ -226,6 +215,24 @@ export class PaymentIntentService {
                 public_token: intentToken,
                 customer_email: purchaseOrder.customerEmail || undefined
             });
+        }
+
+        // Derive expiry from the original invoice issuance.
+        // Reopening a payment request must never extend its life.
+        if (intent.status === 'pending') {
+            const policyExpiry = checkoutExpiresAt(invoice.issued_at);
+            const existingExpiry = intent.expires_at
+                ? new Date(intent.expires_at).getTime()
+                : null;
+
+            if (
+                existingExpiry === null ||
+                existingExpiry > policyExpiry.getTime()
+            ) {
+                await intent.update({
+                    expires_at: policyExpiry
+                });
+            }
         }
 
         return intent;

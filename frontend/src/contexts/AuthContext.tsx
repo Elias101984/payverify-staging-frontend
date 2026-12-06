@@ -1,4 +1,4 @@
-﻿// frontend/src/contexts/AuthContext.tsx
+// frontend/src/contexts/AuthContext.tsx
 
 import React, {
     createContext,
@@ -12,6 +12,7 @@ import { jwtDecode } from 'jwt-decode';
 
 import {
     loginUser,
+    api, refreshAccess, setAccessToken,
     registerUser,
 } from '../services/api';
 
@@ -91,6 +92,22 @@ interface AuthProviderProps {
     children: React.ReactNode;
 }
 
+const sessionMatches = (
+    payload: DecodedToken,
+    user: User
+): boolean => Boolean(
+    user &&
+    Number.isSafeInteger(payload.id) &&
+    payload.id > 0 &&
+    Number.isFinite(payload.exp) &&
+    payload.exp * 1000 > Date.now() &&
+    payload.id === user.id &&
+    payload.email &&
+    payload.email === user.email &&
+    payload.role &&
+    payload.role === user.role
+);
+
 const AuthContext =
     createContext<
         AuthContextProps | undefined
@@ -122,6 +139,7 @@ export const AuthProvider:
 
         const clearSession =
             useCallback(() => {
+                setAccessToken(null);
                 setToken(null);
                 setUser(null);
 
@@ -142,73 +160,22 @@ export const AuthProvider:
         // Restore session
         // ---------------------------------------------------------------------
 
+        const [restoring, setRestoring] = useState(true);
         useEffect(() => {
-            let storedToken:
-                string | null = null;
-
-            let storedUser:
-                string | null = null;
-
-            try {
-                storedToken =
-                    localStorage.getItem(
-                        'token'
-                    );
-
-                storedUser =
-                    localStorage.getItem(
-                        'user'
-                    );
-            } catch {
-                clearSession();
-                return;
-            }
-
-            if (
-                !storedToken ||
-                !storedUser
-            ) {
-                return;
-            }
-
-            try {
-                const payload =
-                    jwtDecode<
-                        DecodedToken
-                    >(
-                        storedToken
-                    );
-
-                if (
-                    payload.exp &&
-                    Date.now() >=
-                    payload.exp *
-                    1000
-                ) {
-                    clearSession();
-                    return;
-                }
-
-                const parsedUser =
-                    JSON.parse(
-                        storedUser
-                    ) as User;
-
-                setToken(
-                    storedToken
-                );
-
-                setUser(
-                    parsedUser
-                );
-            } catch (error) {
-                console.error(
-                    '[Auth] Failed to restore session',
-                    error
-                );
-
-                clearSession();
-            }
+            const update = (event: Event) => {
+                const data = (event as CustomEvent).detail;
+                setToken(data.token);
+                setUser(data.user);
+            };
+            window.addEventListener('pv:session', update);
+            window.addEventListener('pv:session-ended', clearSession);
+            localStorage.removeItem('token');
+            localStorage.removeItem('user');
+            refreshAccess().catch(clearSession).finally(() => setRestoring(false));
+            return () => {
+                window.removeEventListener('pv:session', update);
+                window.removeEventListener('pv:session-ended', clearSession);
+            };
         }, [clearSession]);
 
         // ---------------------------------------------------------------------
@@ -226,6 +193,10 @@ export const AuthProvider:
                     >(
                         newToken
                     );
+                if (!sessionMatches(payload, newUser)) {
+                    clearSession();
+                    throw new Error('Session identity mismatch.');
+                }
 
                 if (
                     payload.exp &&
@@ -246,34 +217,9 @@ export const AuthProvider:
                 return;
             }
 
-            setToken(
-                newToken
-            );
-
-            setUser(
-                newUser
-            );
-
-            try {
-                localStorage.setItem(
-                    'token',
-                    newToken
-                );
-
-                localStorage.setItem(
-                    'user',
-                    JSON.stringify(
-                        newUser
-                    )
-                );
-            } catch (error) {
-                console.error(
-                    '[Auth] Failed to persist session',
-                    error
-                );
-
-                clearSession();
-            }
+            setAccessToken(newToken);
+            setToken(newToken);
+            setUser(newUser);
         };
 
         // ---------------------------------------------------------------------
@@ -444,13 +390,17 @@ export const AuthProvider:
         // LOGOUT
         // ---------------------------------------------------------------------
 
-        const logout = () => {
-            clearSession();
-
-            window.location.replace(
-                '/'
-            );
+        const logout = async () => {
+            try {
+                await api.post('/auth/logout');
+                clearSession();
+                window.location.replace('/');
+            } catch {
+                window.alert('Logout could not be confirmed. Please retry.');
+            }
         };
+
+        if (restoring) return <div>Restoring session...</div>;
 
         const value:
             AuthContextProps = {

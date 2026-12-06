@@ -55,7 +55,7 @@ async function main() {
     }
     await client.connect();
     try {
-        const info = await client.query('SELECT current_database() AS db, inet_server_addr()::text AS addr');
+        const info = await client.query('SELECT current_database() AS db, host(inet_server_addr()) AS addr');
         if (info.rows[0].db !== db || !['127.0.0.1', '::1'].includes(info.rows[0].addr)) {
             throw new Error('Connected database or server address did not pass local safety checks');
         }
@@ -80,7 +80,17 @@ async function main() {
                 // Existing SQL files contain their own BEGIN/COMMIT; don't nest a transaction.
                 // Mark the migration after SQL succeeds. A crash between those steps must be
                 // resolved manually using schema inspection, never by blind retry.
-                await client.query(sql);
+                try {
+                    await client.query(sql);
+                } catch (migrationError) {
+                    try {
+                        await client.query('ROLLBACK');
+                    } catch (rollbackError) {
+                        console.error('Migration rollback failed:', rollbackError);
+                    }
+                    console.error(`Migration failed: ${name}`, migrationError);
+                    throw migrationError;
+                }
                 await client.query('INSERT INTO public.payverify_local_migration_history(filename, sha256) VALUES($1,$2)', [name, hash]);
                 console.log(`PASS ${name}`);
             }

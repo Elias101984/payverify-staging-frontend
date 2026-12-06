@@ -23,6 +23,7 @@ console.log('PayVerify API base URL:', API_BASE_URL);
 
 export const api = axios.create({
     baseURL: API_BASE_URL,
+    withCredentials: true,
     headers: {
         'Content-Type': 'application/json',
     },
@@ -37,18 +38,31 @@ export const api = axios.create({
 // Attach JWT token when present.
 // =============================================================================
 
-api.interceptors.request.use((config) => {
-    const token =
-        localStorage.getItem('token');
-
-    if (token) {
-        config.headers =
-            config.headers ?? {};
-
-        config.headers.Authorization =
-            `Bearer ${token}`;
+let accessToken: string | null = null;
+let refreshFlight: Promise<any> | null = null;
+export const getAccessToken = () => accessToken;
+export const setAccessToken = (token: string | null) => { accessToken = token; };
+const authTransport = axios.create({ baseURL: API_BASE_URL, withCredentials: true, timeout: 15000 });
+export const refreshAccess = () => {
+    if (!refreshFlight) {
+        const run = async () => {
+            const response = await authTransport.post('/auth/refresh');
+            accessToken = response.data.token;
+            window.dispatchEvent(new CustomEvent('pv:session', { detail: response.data }));
+            return response.data;
+        };
+        refreshFlight = (navigator.locks ? navigator.locks.request('pv-auth-refresh', run) : run()).finally(() => { refreshFlight = null; });
     }
-
+    return refreshFlight;
+};
+api.interceptors.request.use(async (config) => {
+    const path = config.url || '';
+    if (/^\/bank(?:\/|$)/.test(path) || /^\/auth\/(login|register|verify-email|forgot-password|reset-password|resend-email-otp)$/.test(path)) return config;
+    if (accessToken) {
+        const payload = JSON.parse(atob(accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
+        if (payload.exp * 1000 <= Date.now() + 30000) await refreshAccess();
+        config.headers.set('Authorization', `Bearer ${accessToken}`);
+    }
     return config;
 });
 
@@ -68,25 +82,14 @@ export const fetchPurchaseOrderById = (
 // Clear expired authentication state on 401 responses.
 // =============================================================================
 
-api.interceptors.response.use(
-    (response) => response,
-
-    (error) => {
-        if (
-            error?.response?.status === 401
-        ) {
-            localStorage.removeItem(
-                'token'
-            );
-
-            localStorage.removeItem(
-                'user'
-            );
-        }
-
-        return Promise.reject(error);
+api.interceptors.response.use(response => response, error => {
+    const path = error.config?.url || '';
+    if (error.response?.status === 401 && !/^\/bank(?:\/|$)/.test(path) && !/^\/auth\/(login|register|verify-email|forgot-password|reset-password|resend-email-otp)$/.test(path)) {
+        accessToken = null;
+        window.dispatchEvent(new Event('pv:session-ended'));
     }
-);
+    return Promise.reject(error);
+});
 
 // =============================================================================
 // AUTH TYPES
@@ -99,16 +102,21 @@ export interface LoginRequest {
 }
 
 export interface RegisterUserRequest {
+    ageEligibilityConfirmed?: boolean;
+    authorizedRepresentativeConfirmed?: boolean;
+    eligibilityVersion?: string;
     name: string;
     email: string;
     password: string;
 
-    cac_number: string;
+    representative_name?: string;
+    phone?: string;
+    cac_number?: string;
     tin_number?: string;
     bvn?: string;
 
-    account_number: string;
-    bank_name: string;
+    account_number?: string;
+    bank_name?: string;
 
     qr_code?: string;
 

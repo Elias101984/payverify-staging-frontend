@@ -3,11 +3,12 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
+import AdminNotificationCenter from './AdminNotificationCenter';
 
 /**
  * Responsive Navbar with active link highlighting and logout modal
  */
-const Navbar = () => {
+const Navbar = ({ adminOnly = false }: { adminOnly?:boolean } = {}) => {
     const { logout, user } = useAuth();
     const navigate = useNavigate();
     const location = useLocation(); // 🚀 Get current path for active highlighting
@@ -29,10 +30,14 @@ const Navbar = () => {
     // 🧠 Utility to highlight active link
     const isActive = (path: string) => location.pathname === path ? 'nav-link active' : 'nav-link';
 
+    if (adminOnly && user?.role !== 'admin') return null;
     return (
         <nav className="navbar navbar-expand-lg navbar-dark bg-dark">
             <div className="container-fluid">
                 <Link className="navbar-brand" to="/dashboard">PayVerify</Link>
+                {!/^\/dashboard\/?$/i.test(location.pathname) && user?.role === 'admin' && (
+                    <div className="pv-nav-notifications order-lg-last ms-auto"><AdminNotificationCenter /></div>
+                )}
 
                 <button
                     className="navbar-toggler"

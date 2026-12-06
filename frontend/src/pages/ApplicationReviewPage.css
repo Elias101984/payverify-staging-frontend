@@ -1,0 +1,147 @@
+.pv-application-review {
+    padding: clamp(1rem, 5vw, 4.5rem) max(1rem, calc((100% - 960px) / 2));
+    background: radial-gradient(ellipse at 50% 0%, #173669 0%, transparent 65%), #080f20;
+}
+
+.pv-application-shell {
+    display: grid;
+    gap: clamp(1rem, 3vw, 1.75rem);
+    min-width: 0;
+    padding: clamp(1rem, 4vw, 2.75rem);
+    border: 1px solid #354e77;
+    border-radius: clamp(1.2rem, 3vw, 2rem);
+    background: linear-gradient(145deg, #152646, #0c162a 75%);
+    box-shadow: inset 0 1px #ffffff19, 0 24px 70px #04081280;
+}
+
+.pv-application-heading { text-align: center; }
+.pv-application-heading h1 {
+    margin: 1.15rem 0 .35rem;
+    font-size: clamp(1.6rem, 4vw, 2.65rem);
+    font-weight: 700;
+    letter-spacing: -.035em;
+}
+.pv-application-merchant { margin: 0; color: #bacdeb; font-size: 1.05rem; font-weight: 600; }
+
+.pv-brand-reveal {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: grid;
+    place-items: center;
+    width: min(100%, 320px);
+    aspect-ratio: 3.5;
+    margin-inline: auto;
+    border: 1px solid #314975;
+    border-radius: 1rem;
+    background: #021438;
+    box-shadow: 0 10px 26px #040b1b66;
+}
+.pv-brand-reveal img { width: 72%; height: 100%; min-height: 0; object-fit: contain; }
+.pv-brand-reveal video {
+    position: absolute;
+    top: 50%;
+    left: 0;
+    width: 100%;
+    transform: translateY(-50%);
+    opacity: 0;
+}
+.pv-brand-reveal.is-playing video { opacity: 1; }
+
+.pv-application-layout {
+    display: grid;
+    grid-template-columns: minmax(0, .9fr) minmax(0, 1.1fr);
+    align-items: start;
+    gap: 1rem;
+}
+.pv-application-review .pv-application-summary,
+.pv-application-review .pv-application-progress {
+    padding: clamp(1rem, 3vw, 1.5rem);
+    background: linear-gradient(145deg, #1a2d4d, #101d35);
+    box-shadow: inset 0 1px #ffffff12;
+}
+.pv-application-layout h2 { margin: 0 0 .9rem; font-size: 1.08rem; font-weight: 700; }
+.pv-application-summary p { color: #c5d4ee; }
+.pv-application-summary .pv-application-status {
+    width: fit-content;
+    padding: .4rem .75rem;
+    border: 1px solid #506c98;
+    border-radius: .65rem;
+    background: #243e68;
+    color: #e6f0ff;
+    font-weight: 700;
+}
+.pv-application-summary dl {
+    margin: 1rem 0 0;
+    padding-top: .9rem;
+    border-top: 1px solid #3a527d;
+}
+.pv-application-summary dt { color: #aebfdf; font-size: .85rem; font-weight: 600; }
+.pv-application-summary dd { margin: .2rem 0 0; }
+.pv-application-summary a { display: inline-block; margin-top: 1rem; }
+.pv-application-progress ol {
+    display: grid;
+    gap: .3rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.pv-application-progress li {
+    display: flex;
+    align-items: center;
+    gap: .65rem;
+    min-width: 0;
+    padding: .28rem .45rem;
+    border: 1px solid transparent;
+    border-radius: .6rem;
+    color: #bfcde5;
+}
+.pv-application-progress li[aria-current="step"] {
+    border-color: #476b9e;
+    background: #263f66;
+    color: #edf5ff;
+}
+.pv-application-marker {
+    display: grid;
+    place-items: center;
+    flex: 0 0 1.55rem;
+    height: 1.55rem;
+    border-radius: 50%;
+    background: #263653;
+    font-size: .8rem;
+    font-weight: 700;
+}
+.pv-application-progress .is-complete .pv-application-marker { color: #a2efd4; background: #173c42; }
+.pv-application-progress [aria-current="step"] .pv-application-marker { color: #0b1b33; background: #a0c9ff; }
+.pv-application-error { margin: 0; color: #ffb9b6; }
+.pv-application-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .65rem;
+    padding-top: 1rem;
+    border-top: 1px solid #2e4569;
+}
+.pv-application-actions .btn { min-height: 44px; padding-inline: 1rem; font-weight: 600; }
+.pv-application-actions .pv-application-refresh {
+    --bs-btn-color: #09162a;
+    --bs-btn-bg: #a4cbff;
+    --bs-btn-border-color: #a4cbff;
+    --bs-btn-hover-color: #09162a;
+    --bs-btn-hover-bg: #c4deff;
+    --bs-btn-hover-border-color: #c4deff;
+    --bs-btn-disabled-color: #09162a;
+    --bs-btn-disabled-bg: #a4cbff;
+    --bs-btn-disabled-border-color: #a4cbff;
+}
+.pv-application-actions .pv-application-signout {
+    --bs-btn-color: #d9e6fb;
+    --bs-btn-border-color: #526c94;
+    --bs-btn-hover-color: #fff;
+    --bs-btn-hover-bg: #223a61;
+    --bs-btn-hover-border-color: #7896c0;
+}
+
+@media (max-width: 640px) {
+    .pv-application-layout { grid-template-columns: minmax(0, 1fr); }
+    .pv-application-actions .btn { flex: 1 1 auto; }
+}

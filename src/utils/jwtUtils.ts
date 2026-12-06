@@ -28,7 +28,7 @@ export const signToken = (
     payload: TokenPayload,
     expiresIn: SignOptions['expiresIn'] = '1h'
 ): string => {
-    return jwt.sign(payload, getJwtSecret(), { expiresIn });
+    return jwt.sign(payload, getJwtSecret(), { expiresIn, algorithm: 'HS256' });
 };
 
 /**
@@ -38,5 +38,5 @@ export const signToken = (
  * @returns The decoded token payload
  */
 export const verifyToken = (token: string): TokenPayload => {
-    return jwt.verify(token, getJwtSecret()) as TokenPayload;
+    return jwt.verify(token, getJwtSecret(), { algorithms: ['HS256'] }) as TokenPayload;
 };

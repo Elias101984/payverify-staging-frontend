@@ -217,6 +217,7 @@
 
 import { Router } from 'express';
 import { verifyJwtMiddleware } from '../middlewares/authMiddleware';
+import { requireApprovedMerchant } from '../middlewares/merchantApprovalMiddleware';
 import {
     createTransaction,
     getMerchantTransactions,
@@ -280,7 +281,7 @@ const router = Router();
  *       401:
  *         description: Unauthorized
  */
-router.post('/', verifyJwtMiddleware, createTransaction);
+router.post('/', verifyJwtMiddleware, requireApprovedMerchant, createTransaction);
 
 /**
  * @swagger

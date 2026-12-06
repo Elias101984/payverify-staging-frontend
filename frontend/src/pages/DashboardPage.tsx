@@ -1,3 +1,6 @@
+import './FinancialDashboardPage.css';
+import ApprovalDashboardSummary from './ApprovalDashboardSummary';
+import AdminNotificationCenter from '../components/AdminNotificationCenter';
 // src/pages/DashboardPage.tsx
 // -------------------------------------------------------------------------------------------------
 // PayVerify Dashboard (Dark Gloss / Glass Theme) + Merchants Tile (Modal) + Purchase Orders
@@ -127,7 +130,7 @@ const isSettledStatus = (status: unknown) =>
         String(status || '').toLowerCase()
     );
 
-const DashboardPage = () => {
+const DashboardPage = ({ preview = false }: { preview?: boolean }) => {
     const { token, logout, user } = useAuth();
     const navigate = useNavigate();
     const location = useLocation() as any;
@@ -188,6 +191,7 @@ const DashboardPage = () => {
     // One-off toast passed via navigation state (e.g., post-login)
     // -----------------------------
     useEffect(() => {
+        if (preview) return;
         const msg = location?.state?.toast as string | undefined;
         if (msg) {
             toast.success(msg);
@@ -203,6 +207,7 @@ const DashboardPage = () => {
         () => (user?.role || '').toLowerCase() === 'admin',
         [user?.role]
     );
+    const canCreateOrder = !preview && user?.role === 'merchant';
 
     // Robust display name using common fields, then email handle, then "User"
     const displayName = useMemo(() => {
@@ -453,7 +458,7 @@ const DashboardPage = () => {
 
     const refreshOfflineQueueStatus = async () => {
         try {
-            setOfflineQueueCount(await getOfflineOrderCount());
+            setOfflineQueueCount(await getOfflineOrderCount(token));
         } catch (error) {
             console.error('Failed to read offline order queue:', error);
         }
@@ -627,6 +632,7 @@ const DashboardPage = () => {
     // intentionally merchant-scoped and sequential so each replay preserves
     // order and uses the server idempotency key.
     useEffect(() => {
+        if (preview) return;
         const handleOffline = () => {
             setIsOnline(false);
             void refreshOfflineQueueStatus();
@@ -655,12 +661,13 @@ const DashboardPage = () => {
             window.removeEventListener('online', handleOnline);
             window.removeEventListener(OFFLINE_QUEUE_EVENT, handleQueueChange);
         };
-    }, [token]);
+    }, [token, preview]);
 
     // -----------------------------
     // Initial load + auto-refresh
     // -----------------------------
     useEffect(() => {
+        if (preview) return;
         if (!token || isTokenExpired(token)) {
             // If token is missing/expired, clear session and redirect
             logout();
@@ -750,7 +757,7 @@ const DashboardPage = () => {
             if (refreshTimer.current) clearInterval(refreshTimer.current);
             refreshTimer.current = null;
         };
-    }, [token, logout, navigate, isAdmin]);
+    }, [token, logout, navigate, isAdmin, preview]);
 
     // -----------------------------
     // Manual refresh handler
@@ -801,7 +808,7 @@ const DashboardPage = () => {
     // -----------------------------
     // Loading state
     // -----------------------------
-    if (loading) {
+    if (loading && !preview) {
         return (
             <>
                 <Navbar />
@@ -818,11 +825,16 @@ const DashboardPage = () => {
     // -----------------------------
     return (
         <>
-            <Navbar />
+            {!preview && <Navbar />}
 
             {/* Background gradient wrapper with dark → deep blue glow */}
             <div className="pv-dash-bg">
                 <div className="container mt-4 text-light">
+                    {preview && <div className="mb-3 d-flex flex-wrap align-items-center gap-3">
+                        <Link to="/onboarding/review" className="btn btn-outline-light btn-sm">Back to application</Link>
+                        <span>Local dashboard preview · Read-only · Displays empty account metrics</span>
+                    </div>}
+                    <fieldset disabled={preview} className="border-0 p-0 m-0">
                     {/* Header */}
                     <div className="d-flex justify-content-between align-items-center mb-3">
                         <div>
@@ -869,55 +881,75 @@ const DashboardPage = () => {
                             </div>
                         )}
                         </div>
-                        <div className="d-flex gap-2">
+                        {!preview && <div className="d-flex gap-2">
                             <button className="btn btn-outline-light btn-sm" onClick={handleManualRefresh}>
                                 Refresh
                             </button>
                             {isAdmin && <Link to="/admin/commission" className="btn btn-outline-info btn-sm">Commission Management</Link>}
+                    <Link to="/financials" className="btn btn-outline-success btn-sm">Financials &amp; Settlements</Link>
+                            {user?.role === "merchant" && <Link to="/profile#legal-agreements" className="btn btn-outline-light btn-sm">Legal agreements</Link>}
                             <Link to="/profile" className="btn btn-primary btn-sm shadow-sm">
                                 Profile Settings
                             </Link>
-                            {/* FIXED: Changed from Link to button that opens modal */}
-                            <button
+                            {canCreateOrder && <button
                                 className="btn btn-success btn-sm shadow-sm"
                                 onClick={() => setShowCreatePurchaseOrderModal(true)}
                             >
                                 + Create PO
-                            </button>
-                        </div>
+                            </button>}
+                            {isAdmin && <button type="button" className="btn btn-success btn-sm shadow-sm"
+                                onClick={() => setShowCreatePurchaseOrderModal(true)}>
+                                Create order on behalf of a merchant
+                            </button>}
+                        </div>}
                     </div>
 
                     {/* Four decision-focused KPIs replace the previous repeated card grid. */}
                     <div className="row g-3 mt-2">
                         <div className="col-12 col-sm-6 col-xl-3">
-                            <div className="pv-glass-card pv-kpi-card">
+                            <button
+    type="button"
+    className="pv-glass-card pv-kpi-card pv-kpi-button pv-drilldown-button w-100 text-start"
+    onClick={() => navigate('/transactions?dashboardFilter=today')}
+>
+
                                 <div className="pv-card-body">
                                     <div className="pv-kpi-icon blue">₦</div>
                                     <div className="pv-tile-title">Sales Today</div>
                                     <div className="pv-tile-value">{fmtMoney(tiles?.gmvToday)}</div>
                                     <div className="pv-tile-desc">Confirmed payment value today.</div>
-                                </div>
-                            </div>
+                                <span className="pv-tile-drilldown">View details &#8599;</span></div>
+</button>
                         </div>
                         <div className="col-12 col-sm-6 col-xl-3">
-                            <div className="pv-glass-card pv-kpi-card">
+                            <button
+    type="button"
+    className="pv-glass-card pv-kpi-card pv-kpi-button pv-drilldown-button w-100 text-start"
+    onClick={() => navigate('/transactions?dashboardFilter=completed')}
+>
+
                                 <div className="pv-card-body">
                                     <div className="pv-kpi-icon green">✓</div>
                                     <div className="pv-tile-title">Paid Transactions</div>
                                     <div className="pv-tile-value">{fmtInt(stats?.completed)}</div>
                                     <div className="pv-tile-desc">Successfully confirmed by Paystack.</div>
-                                </div>
-                            </div>
+                                <span className="pv-tile-drilldown">View details &#8599;</span></div>
+</button>
                         </div>
                         <div className="col-12 col-sm-6 col-xl-3">
-                            <div className="pv-glass-card pv-kpi-card">
+                            <button
+    type="button"
+    className="pv-glass-card pv-kpi-card pv-kpi-button pv-drilldown-button w-100 text-start"
+    onClick={() => navigate('/transactions?dashboardFilter=pending')}
+>
+
                                 <div className="pv-card-body">
                                     <div className="pv-kpi-icon amber">◷</div>
                                     <div className="pv-tile-title">Pending Payments</div>
                                     <div className="pv-tile-value">{fmtInt(stats?.pending)}</div>
                                     <div className="pv-tile-desc">Orders that can still resume payment.</div>
-                                </div>
-                            </div>
+                                <span className="pv-tile-drilldown">View details &#8599;</span></div>
+</button>
                         </div>
                         <div className="col-12 col-sm-6 col-xl-3">
                             <button
@@ -943,13 +975,13 @@ const DashboardPage = () => {
                             <span className="pv-quick-label">Quick actions</span>
                             <small>Everything else stays one click away.</small>
                         </div>
-                        <button
+                        {canCreateOrder && <button
                             type="button"
                             className="primary pv-new-order-shine"
                             onClick={() => setShowCreatePurchaseOrderModal(true)}
                         >
                             <span className="pv-new-order-content">+ New order</span>
-                        </button>
+                        </button>}
                         <button type="button" onClick={() => setShowPurchaseOrdersModal(true)}>
                             Orders <span>{fmtInt(poStats?.totalOrders)}</span>
                         </button>
@@ -960,9 +992,12 @@ const DashboardPage = () => {
                             Refunds & disputes
                         </button>
                         {isAdmin && (
-                            <button type="button" onClick={() => setMerchantsOpen(true)}>
-                                Merchants <span>{merchantsCount == null ? '—' : merchantsCount.toLocaleString()}</span>
-                            </button>
+                            <div className="pv-merchant-quick-actions">
+                                <button type="button" onClick={() => setMerchantsOpen(true)}>
+                                    Merchants <span>{merchantsCount == null ? '—' : merchantsCount.toLocaleString()}</span>
+                                </button>
+                                <AdminNotificationCenter />
+                            </div>
                         )}
                     </div>
 
@@ -986,7 +1021,7 @@ const DashboardPage = () => {
                                 </div>
                                 <div className="p-3">
                                     {recentPurchaseOrders.length > 0 ? (
-                                        <div className="table-responsive">
+                                        <div className="pv-recent-orders-layout"><div className="table-responsive pv-desktop-order-table">
                                             <table className="table table-dark table-hover mb-0">
                                                 <thead>
                                                     <tr>
@@ -1025,18 +1060,82 @@ const DashboardPage = () => {
                                                         </tr>
                                                     ))}
                                                 </tbody>
-                                            </table>
-                                        </div>
+                                                                                </table>
+                                </div>
+
+                                <div className="pv-mobile-order-list">
+                                    {recentPurchaseOrders.map((po) => (
+                                        <button
+                                            key={po.id}
+                                            type="button"
+                                            className="pv-mobile-order-card"
+                                            onClick={() => navigate(`/purchase-orders/${po.id}`)}
+                                        >
+                                            <div className="pv-mobile-order-header">
+                                                <strong>PO-{po.poNumber}</strong>
+                                                <strong className="pv-mobile-order-amount">
+                                                    {fmtMoney(po.amount)}
+                                                </strong>
+                                            </div>
+
+                                            {isAdmin && (
+                                                <div className="pv-mobile-order-field">
+                                                    <span>Merchant</span>
+                                                    <strong>{po.merchantName || 'N/A'}</strong>
+                                                </div>
+                                            )}
+
+                                            <div className="pv-mobile-order-field">
+                                                <span>Customer</span>
+                                                <strong>{getCustomerLabel(po)}</strong>
+                                            </div>
+
+                                            <div className="pv-mobile-order-field">
+                                                <span>Order</span>
+                                                {getStatusBadge(po.status)}
+                                            </div>
+
+                                            <div className="pv-mobile-order-field">
+                                                <span>Payment</span>
+                                                {getPaymentStatusBadge(po.paymentStatus)}
+                                            </div>
+
+                                            <div className="pv-mobile-order-field">
+                                                <span>Settlement</span>
+                                                {getSettlementStatusBadge(po)}
+                                            </div>
+
+                                            <div className="pv-mobile-order-dates">
+                                                <div>
+                                                    <small>Created</small>
+                                                    <strong>{formatDate(po.createdAt)}</strong>
+                                                </div>
+                                                <div>
+                                                    <small>Due date</small>
+                                                    <strong>{formatDate(po.dueDate)}</strong>
+                                                </div>
+                                            </div>
+
+                                            <div className="pv-mobile-order-description">
+                                                {po.description || 'No description'}
+                                            </div>
+
+                                            <div className="pv-mobile-order-link">
+                                                View order details &#8599;
+                                            </div>
+                                        </button>
+                                    ))}
+                                </div>
+                            </div>
                                     ) : (
                                         <div className="text-center py-4">
                                             <p className="text-muted mb-3">No purchase orders found</p>
-                                            {/* FIXED: Changed from Link to button that opens modal */}
-                                            <button
+                                            {canCreateOrder && <button
                                                 className="btn btn-primary"
                                                 onClick={() => setShowCreatePurchaseOrderModal(true)}
                                             >
                                                 Create Your First Purchase Order
-                                            </button>
+                                            </button>}
                                         </div>
                                     )}
                                 </div>
@@ -1066,11 +1165,15 @@ const DashboardPage = () => {
                             <div className="pv-glass-card p-2">
                                 <AdminBanksPanel />
                             </div>
+
+                            <ApprovalDashboardSummary />
                         </>
                     )}
+                    </fieldset>
                 </div>
             </div>
 
+            {!preview && <>
             {/* Modals */}
             <MerchantsModal
                 open={merchantsOpen}
@@ -1086,8 +1189,7 @@ const DashboardPage = () => {
                 isAdmin={isAdmin}
             />
 
-            {/* ADDED: CreatePurchaseOrderModal for creating new purchase orders */}
-            <CreatePurchaseOrderModal
+            {(canCreateOrder || isAdmin) && <CreatePurchaseOrderModal
                 open={showCreatePurchaseOrderModal}
                 onClose={() => setShowCreatePurchaseOrderModal(false)}
                 onCreateSuccess={async (result) => {
@@ -1104,7 +1206,7 @@ const DashboardPage = () => {
                     }
                 }}
                 isAdmin={isAdmin}
-            />
+            />}
 
             <PaymentRequestModal
                 open={showCreatedPaymentModal}
@@ -1128,6 +1230,7 @@ const DashboardPage = () => {
                 order={settlementCelebrationOrder}
                 onClose={() => setSettlementCelebrationOrder(null)}
             />
+            </>}
 
             {/* Inline style injection for the theme */}
             <StyleBlock />
@@ -1259,7 +1362,45 @@ const StyleBlock = () => (
         radial-gradient(330px 150px at 90% -20%, rgba(49,130,255,.20), transparent 65%),
         linear-gradient(150deg, rgba(255,255,255,.115), rgba(255,255,255,.035));
     }
-    .pv-kpi-button {
+        .pv-drilldown-button {
+        cursor: pointer;
+        height: 100%;
+        color: inherit;
+        border: 1px solid rgba(128,179,255,.25);
+        transition: transform .2s ease,
+                    box-shadow .2s ease,
+                    border-color .2s ease;
+    }
+
+    .pv-drilldown-button:hover {
+        transform: translateY(-4px);
+        border-color: rgba(128,179,255,.65);
+        box-shadow: 0 16px 35px rgba(0,0,0,.3),
+                    0 0 22px rgba(51,153,255,.18);
+    }
+
+    .pv-drilldown-button:focus-visible {
+        outline: 2px solid #66b3ff;
+        outline-offset: 4px;
+    }
+
+    .pv-tile-drilldown {
+        display: block;
+        margin-top: 12px;
+        font-size: .78rem;
+        font-weight: 600;
+        color: #93c5fd;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .pv-drilldown-button {
+            transition: none;
+        }
+        .pv-drilldown-button:hover {
+            transform: none;
+        }
+    }
+.pv-kpi-button {
       color: inherit;
       border: 1px solid rgba(255, 126, 142, .26);
     }

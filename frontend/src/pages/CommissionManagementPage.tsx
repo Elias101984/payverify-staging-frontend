@@ -5,7 +5,7 @@ import api from '../services/api';
 import './PayVerifySettings.css';
 
 type Settings = { enabled: boolean; default_rate_bps: number; version: number | string; updated_at?: string };
-type MerchantPolicy = { version: number | string; mode?: string; override_rate_bps?: number | null; override_approved?: boolean; zero_fee_pilot_approved?: boolean };
+type MerchantPolicy = { merchant_id: number; version: number | string; mode?: string; override_rate_bps?: number | null; override_approved?: boolean; zero_fee_pilot_approved?: boolean };
 type AuditEvent = { id: number; action: string; merchant_id: number | null; reason: string; created_at: string; previous_value?: unknown; new_value?: unknown };
 const errorText = (e: any) => e?.response?.data?.message || 'Request failed';
 const percentage = (bps: number) => (bps / 100).toFixed(2) + '%';
@@ -47,7 +47,7 @@ export default function CommissionManagementPage() {
     } catch(e) { toast.error(errorText(e)); }
   };
   const saveMerchant = async () => {
-    if (!policy) return;
+    if (!policy || String(policy.merchant_id) !== merchantId) return toast.error('Load the merchant policy before saving.');
     if (policyReason.trim().length < 10) return toast.error('Reason must be at least 10 characters');
     const bps = mode === 'override' ? Math.round(Number(overrideRate) * 100) : null;
     if (mode === 'override' && (bps === null || !Number.isSafeInteger(bps) || bps < 100 || bps >= 10000 || Number(overrideRate) * 100 !== bps)) return toast.error('Merchant override must be 1.00%–99.99%');
@@ -66,7 +66,7 @@ export default function CommissionManagementPage() {
     </section>
     <section className="pv-panel"><div className="pv-sectionhead"><div><span className="pv-kicker">MERCHANT SETTINGS</span><h2>Merchant-specific policy</h2><p>Assign an approved override or a zero-fee pilot exception.</p></div></div>
       <div className="pv-lookup"><input aria-label="Merchant ID" placeholder="Enter merchant ID" value={merchantId} onChange={e => {setMerchantId(e.target.value);setPolicy(null);}}/><button className="pv-secondary" onClick={loadMerchant}>Load merchant</button></div>
-      {policy && <div className="pv-merchantform"><div className="pv-formgrid"><label className="pv-field">Policy mode<select value={mode} onChange={e => setMode(e.target.value)}><option value="default">Use global default</option><option value="override">Custom commission</option><option value="zero_fee_pilot">Approved zero-fee pilot</option></select></label>{mode === 'override' && <label className="pv-field">Override rate (%)<input type="number" step="0.01" min="1" max="99.99" value={overrideRate} onChange={e => setOverrideRate(e.target.value)}/></label>}</div><label className="pv-field">Approval reason<textarea rows={2} value={policyReason} onChange={e => setPolicyReason(e.target.value)} placeholder="Why is this merchant policy being changed?"/></label><div className="pv-actionrow"><span>Merchant ID {merchantId} · Version {policy.version}</span><button className="pv-primary" disabled={busy} onClick={saveMerchant}>Save merchant policy</button></div></div>}
+      {policy && <div className="pv-merchantform"><div className="pv-formgrid"><label className="pv-field">Policy mode<select value={mode} onChange={e => setMode(e.target.value)}><option value="default">Use global default</option><option value="override">Custom commission</option><option value="pilot">Approved zero-fee pilot</option></select></label>{mode === 'override' && <label className="pv-field">Override rate (%)<input type="number" step="0.01" min="1" max="99.99" value={overrideRate} onChange={e => setOverrideRate(e.target.value)}/></label>}</div><label className="pv-field">Approval reason<textarea rows={2} value={policyReason} onChange={e => setPolicyReason(e.target.value)} placeholder="Why is this merchant policy being changed?"/></label><div className="pv-actionrow"><span>Merchant ID {merchantId} · Version {policy.version}</span><button className="pv-primary" disabled={busy} onClick={saveMerchant}>Save merchant policy</button></div></div>}
     </section>
     <section className="pv-panel"><div className="pv-sectionhead"><div><span className="pv-kicker">GOVERNANCE</span><h2>Policy audit history</h2><p>Recent administrative changes and recorded reasons.</p></div><button className="pv-secondary" onClick={() => load().catch(e => toast.error(errorText(e)))}>Refresh</button></div>
       <div className="pv-tablewrap"><table className="pv-table"><thead><tr><th>Timestamp</th><th>Action</th><th>Merchant</th><th>Reason</th></tr></thead><tbody>{audit.length ? audit.map((a, i) => <tr key={a.id ?? i}><td>{a.created_at ? new Date(a.created_at).toLocaleString() : '—'}</td><td>{a.action}</td><td>{a.merchant_id ?? 'Global'}</td><td>{a.reason}</td></tr>) : <tr><td colSpan={4} className="pv-empty">No policy changes recorded yet.</td></tr>}</tbody></table></div>

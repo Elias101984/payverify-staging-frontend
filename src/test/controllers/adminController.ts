@@ -1,5 +1,5 @@
 import { Request, Response } from 'express';
-import { MerchantModel } from '../../models/Merchant';
+import { Merchant } from '../../models/Merchant';
 import Transaction from '../../models/Transaction';
 
 /**
@@ -7,7 +7,7 @@ import Transaction from '../../models/Transaction';
  */
 export const getAllMerchants = async (req: Request, res: Response) => {
     try {
-        const merchants = await MerchantModel.findAll();
+        const merchants = await Merchant.findAll();
         res.json(merchants);
     } catch (err) {
         console.error(err);

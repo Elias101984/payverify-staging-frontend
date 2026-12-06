@@ -9,13 +9,49 @@ import sgMail from '@sendgrid/mail';
 
 import { sequelize } from '../config/db';
 import { User } from '../models/User';
+import SecureSessionService from '../services/SecureSessionService';
 import { Merchant } from '../models/Merchant';
 import { issueChallenge, consumeChallenge, codeHash, constantMatch, newCode, audit, alertLogin } from '../services/authSecurityService';
 import { sendMail } from '../services/emailService';
+import {
+    MerchantOnboardingPolicy,
+    validateMerchantEligibility
+} from '../services/MerchantOnboardingPolicy';
 
 /* =========================================================================
  * Helpers
  * ========================================================================= */
+
+
+
+const getRegistrationOtpRecipient = (email: string): string => {
+    const override = process.env.OTP_TEST_RECIPIENT?.trim();
+
+    if (!override) return email;
+
+    if (
+        process.env.NODE_ENV !== 'development' ||
+        process.env.PAYVERIFY_LOCAL_OTP_TEST !== 'true'
+    ) {
+        throw new Error('OTP test override prohibited');
+    }
+
+    return override;
+};
+const refreshCookie = 'pv_refresh';
+const cookieOptions = () => ({ httpOnly: true, secure: process.env.NODE_ENV === 'production', sameSite: 'strict' as const, path: '/api/auth' });
+const setRefreshCookie = (res: Response, grant: { refreshToken: string; expiresAt: Date }) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.cookie(refreshCookie, grant.refreshToken, { ...cookieOptions(), expires: grant.expiresAt });
+};
+const clearRefreshCookie = (res: Response) => res.clearCookie(refreshCookie, cookieOptions());
+const readRefreshCookie = (req: Request) => {
+    const matches = (req.headers.cookie || '').split(';').map(x => x.trim()).filter(x => x.startsWith(refreshCookie + '='));
+    return matches.length === 1 ? matches[0].slice(refreshCookie.length + 1) : undefined;
+};
+
+const strongPassword = (value: unknown): value is string =>
+    typeof value === "string" && Array.from(value).length >= 15 && Buffer.byteLength(value, "utf8") <= 72;
 
 const normalizeEmail = (value: unknown): string =>
     String(value ?? '')
@@ -37,10 +73,11 @@ const getJwtSecret = (): Secret => {
 
 const signJWT = (
     payload: string | object | Buffer,
-    expiresIn: StringValue | number = '1h'
+    expiresIn: StringValue | number = 600
 ): string => {
     const options: SignOptions = {
         expiresIn,
+        algorithm: 'HS256',
     };
 
     return jwt.sign(
@@ -125,166 +162,42 @@ export const register = async (
     req: Request,
     res: Response
 ) => {
+    const eligibilityError =
+        validateMerchantEligibility(req.body);
+
+    if (eligibilityError) {
+        return res.status(400).json({
+            code: 'MERCHANT_ELIGIBILITY_REQUIRED',
+            message: eligibilityError
+        });
+    }
     const transaction =
         await sequelize.transaction();
 
     let transactionFinished = false;
 
     try {
-        const {
-            name,
-            password,
-            cac_number,
-            tin_number,
-            bvn,
-            account_number,
-            bank_name,
-        } = req.body ?? {};
-
-        const email =
-            normalizeEmail(
-                req.body?.email
-            );
-
-        const merchantName =
-            normalizeText(name);
-
-        const cacNumber =
-            normalizeText(
-                cac_number
-            );
-
-        const bankName =
-            normalizeText(
-                bank_name
-            );
-
-        const accountNumber =
-            normalizeText(
-                account_number
-            ).replace(/\s/g, '');
-
-        const tinNumber =
-            tin_number
-                ? normalizeText(
-                    tin_number
-                )
-                : undefined;
-
-        const bvnValue =
-            bvn
-                ? normalizeText(bvn)
-                : undefined;
-
-        // ---------------------------------------------------------------------
-        // Required fields
-        // ---------------------------------------------------------------------
-
-        if (
-            !merchantName ||
-            !email ||
-            !password ||
-            !cacNumber ||
-            !accountNumber ||
-            !bankName
-        ) {
+        const body = req.body;
+        const { name, representative_name, email: rawEmail, password } = body;
+        const phone = typeof body.phone === "string" ? body.phone.trim() : "";
+        if (!/^\+[1-9]\d{7,14}$/.test(phone)) {
             await transaction.rollback();
-
-            transactionFinished =
-                true;
-
-            return res.status(400).json({
-                message:
-                    'Business name, email, password, CAC/RC number, bank name and account number are required',
-            });
+            transactionFinished = true;
+            return res.status(400).json({ message: "Enter a valid international phone number." });
         }
-
-        // ---------------------------------------------------------------------
-        // Email validation
-        // ---------------------------------------------------------------------
-
-        const emailPattern =
-            /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
-        if (
-            !emailPattern.test(email)
-        ) {
+        const validName = (v: unknown): v is string =>
+            typeof v === 'string' && v.trim().length >= 2 && v.trim().length <= 200 &&
+            !/[<>\u0000-\u001f\u007f-\u009f]/u.test(v);
+        if (!validName(name) || !validName(representative_name) ||
+            typeof rawEmail !== 'string' || rawEmail.length > 254 ||
+            !/^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(rawEmail.trim()) ||
+            !strongPassword(password)) {
             await transaction.rollback();
-
-            transactionFinished =
-                true;
-
-            return res.status(400).json({
-                message:
-                    'Please provide a valid email address',
-            });
+            transactionFinished = true;
+            return res.status(400).json({ code: 'INVALID_REGISTRATION', message: 'Provide valid business and representative names, email, and a password of at least 15 characters (maximum 72 UTF-8 bytes).' });
         }
-
-        // ---------------------------------------------------------------------
-        // Password validation
-        // ---------------------------------------------------------------------
-
-        if (
-            typeof password !==
-            'string' ||
-            password.length < 8
-        ) {
-            await transaction.rollback();
-
-            transactionFinished =
-                true;
-
-            return res.status(400).json({
-                message:
-                    'Password must be at least 8 characters',
-            });
-        }
-
-        // ---------------------------------------------------------------------
-        // Nigerian bank account validation
-        // ---------------------------------------------------------------------
-
-        if (
-            !/^\d{10}$/.test(
-                accountNumber
-            )
-        ) {
-            await transaction.rollback();
-
-            transactionFinished =
-                true;
-
-            return res.status(400).json({
-                message:
-                    'Bank account number must contain exactly 10 digits',
-            });
-        }
-
-        // ---------------------------------------------------------------------
-        // Reject fake/placeholder CAC values
-        // ---------------------------------------------------------------------
-
-        const normalizedCAC =
-            cacNumber.toUpperCase();
-
-        if (
-            normalizedCAC ===
-            'N/A' ||
-            normalizedCAC ===
-            'NA' ||
-            normalizedCAC ===
-            'NONE'
-        ) {
-            await transaction.rollback();
-
-            transactionFinished =
-                true;
-
-            return res.status(400).json({
-                message:
-                    'A valid CAC/RC number is required',
-            });
-        }
+        const email = normalizeEmail(rawEmail);
+        const merchantName = name.trim();
 
         // ---------------------------------------------------------------------
         // Existing user
@@ -352,21 +265,15 @@ export const register = async (
                     name:
                         merchantName,
 
-                    cac_number:
-                        cacNumber,
-
-                    tin_number:
-                        tinNumber,
-
-                    bvn:
-                        bvnValue,
-
-                    account_number:
-                        accountNumber,
-
-                    bank_name:
-                        bankName,
-
+                    representative_name: representative_name.trim(),
+                    email,
+                    phone,
+                    cac_number: null,
+                    tin_number: null,
+                    bvn: null,
+                    account_number: null,
+                    bank_name: null,
+                    status: 'pending',
                     userId:
                         newUser.id,
                 },
@@ -375,6 +282,12 @@ export const register = async (
                 }
             );
 
+        await sequelize.query(
+            `INSERT INTO merchant_eligibility_attestations
+             (merchant_id, user_id, policy_version, minimum_age, age_confirmed, authorized_representative_confirmed)
+             VALUES (:merchantId, :userId, :version, 18, TRUE, TRUE)`,
+            { replacements: { merchantId: merchant.id, userId: newUser.id, version: MerchantOnboardingPolicy.eligibilityVersion }, transaction }
+        );
         await transaction.commit();
 
         transactionFinished = true;
@@ -382,12 +295,18 @@ export const register = async (
         // Registration is NOT authentication. Email must be verified and admin must approve.
         try {
             const code = await issueChallenge(newUser.id, 'verify_email');
-            await sendMail(email, 'Verify your PayVerify email',
+            await sendMail(getRegistrationOtpRecipient(email), 'Verify your PayVerify email',
                 `<p>Your PayVerify verification code is <strong>${code}</strong>.</p><p>Expires in 10 minutes.</p>`);
-        } catch (deliveryError) {
-            console.error('Registration verification email failed', deliveryError);
+        } catch {
+            console.error('Registration verification email failed');
         }
-        await audit(req, 'REGISTRATION_PENDING', newUser.id, { merchantId: merchant.id });
+        await audit(req, 'REGISTRATION_PENDING', newUser.id, {
+            merchantId: merchant.id,
+            ageEligibilityConfirmed: true,
+            authorizedRepresentativeConfirmed: true,
+            eligibilityVersion:
+                MerchantOnboardingPolicy.eligibilityVersion
+        });
         return res.status(201).json({ message: 'Registration received. Verify your email, then await admin approval.', requiresEmailVerification: true });
     } catch (err) {
         const failure = err as {
@@ -514,8 +433,17 @@ export const login = async (
             merchant?.name ||
             'Merchant';
 
+        // Phase 2B.4: Create a registered authentication session.
+        getJwtSecret();
+
+        const session = await SecureSessionService.create(
+            user.id,
+            user.auth_version || 0
+        );
+
         const token =
             signJWT({
+                sid: session.sessionId,
                 id:
                     user.id,
 
@@ -538,6 +466,7 @@ export const login = async (
                 ? 'Admin'
                 : (merchant?.name || 'Merchant')
         );
+        setRefreshCookie(res, session);
         return res.json({
             message:
                 'Login successful',
@@ -732,61 +661,35 @@ export const resetPassword =
         }
 
         if (
-            typeof password !==
-            'string' ||
-            password.length < 8
+            !strongPassword(password)
         ) {
             return res.status(400).json({
                 message:
-                    'Password must be at least 8 characters',
+                    'Password must contain at least 15 characters and at most 72 UTF-8 bytes',
             });
         }
 
         try {
-            const tokenHash =
-                hashToken(token);
-
-            const user =
-                await User.findOne({
-                    where: {
-                        resetTokenHash:
-                            tokenHash,
-                    },
-                });
-
-            if (
-                !user ||
-                !user.resetTokenExpires ||
-                user.resetTokenExpires.getTime() <
-                Date.now()
-            ) {
-                return res.status(400).json({
-                    message:
-                        'Invalid or expired token',
-                });
-            }
-
-            if (user.reset_otp_attempts !== undefined && user.reset_otp_attempts >= 5) {
-                return res.status(400).json({ message: 'Reset challenge expired or invalid' });
-            }
-            user.reset_otp_attempts = (user.reset_otp_attempts || 0) + 1;
-            if (!user.reset_otp_hash || !constantMatch(user.reset_otp_hash, codeHash(user.id, 'reset_password', otp))) {
-                await user.save({ validate: false });
-                return res.status(400).json({ message: 'Reset challenge expired or invalid' });
-            }
-            user.reset_otp_hash = null;
-            user.auth_version = (user.auth_version || 0) + 1;
-            // User model hook hashes the password.
-            user.password =
-                password;
-
-            user.resetTokenHash =
-                null;
-
-            user.resetTokenExpires =
-                null;
-
-            await user.save();
+            const user = await sequelize.transaction(async transaction => {
+                const account = await User.findOne({ where: { resetTokenHash: hashToken(token) }, transaction, lock: transaction.LOCK.UPDATE });
+                if (!account || !account.resetTokenExpires || account.resetTokenExpires.getTime() <= Date.now() || (account.reset_otp_attempts || 0) >= 5) return null;
+                account.reset_otp_attempts = (account.reset_otp_attempts || 0) + 1;
+                if (!/^\d{6}$/.test(otp) || !account.reset_otp_hash || !constantMatch(account.reset_otp_hash, codeHash(account.id, 'reset_password', otp))) {
+                    await account.save({ transaction, validate: false, hooks: false });
+                    return null;
+                }
+                account.password_hash = await bcrypt.hash(password, 12);
+                account.reset_otp_hash = null;
+                account.reset_otp_attempts = 0;
+                account.resetTokenHash = null;
+                account.resetTokenExpires = null;
+                account.auth_version = (account.auth_version || 0) + 1;
+                await account.save({ transaction, hooks: false });
+                await sequelize.query("UPDATE auth_sessions SET revoked_at = NOW(), revocation_reason = 'PASSWORD_CHANGED' WHERE user_id = :id AND revoked_at IS NULL", { replacements: { id: account.id }, transaction });
+                await sequelize.query("UPDATE auth_refresh_tokens SET revoked_at = NOW() WHERE revoked_at IS NULL AND session_id IN (SELECT id FROM auth_sessions WHERE user_id = :id)", { replacements: { id: account.id }, transaction });
+                return account;
+            });
+            if (!user) return res.status(400).json({ message: 'Reset challenge expired or invalid' });
             await audit(req, 'PASSWORD_RESET', user.id);
             void sendMail(user.email, 'PayVerify password changed', '<p>Your PayVerify password was reset. If this was not you, contact support immediately.</p>').catch(console.error);
             return res.status(200).json({
@@ -853,47 +756,31 @@ export const changePassword =
             }
 
             if (
-                typeof newPassword !==
-                'string' ||
-                newPassword.length < 8
+                !strongPassword(newPassword)
             ) {
                 return res.status(400).json({
                     message:
-                        'New password must be at least 8 characters',
+                        'New password must contain at least 15 characters and at most 72 UTF-8 bytes',
                 });
             }
 
-            const user =
-                await User.findByPk(
-                    authUser.id
-                );
-
-            if (!user) {
-                return res.status(404).json({
-                    message:
-                        'User not found',
-                });
-            }
-
-            const validPassword =
-                await bcrypt.compare(
-                    currentPassword,
-                    user.password_hash
-                );
-
-            if (!validPassword) {
-                return res.status(401).json({
-                    message:
-                        'Current password is incorrect',
-                });
-            }
-
-            // User model hook hashes the new password.
-            user.password =
-                newPassword;
-
-            await user.save();
-
+            if (typeof currentPassword !== 'string' || Buffer.byteLength(currentPassword, 'utf8') > 72) return res.status(400).json({ message: 'Invalid current password' });
+            const changed = await sequelize.transaction(async transaction => {
+                const user = await User.findByPk(authUser.id, { transaction, lock: transaction.LOCK.UPDATE });
+                if (!user || user.auth_version !== (authUser as { authVersion?: number }).authVersion || !(await bcrypt.compare(currentPassword, user.password_hash))) return false;
+                user.password_hash = await bcrypt.hash(newPassword, 12);
+                user.auth_version = (user.auth_version || 0) + 1;
+                user.resetTokenHash = null;
+                user.resetTokenExpires = null;
+                user.reset_otp_hash = null;
+                user.reset_otp_attempts = 0;
+                await user.save({ transaction, hooks: false });
+                await sequelize.query("UPDATE auth_sessions SET revoked_at = NOW(), revocation_reason = 'PASSWORD_CHANGED' WHERE user_id = :id AND revoked_at IS NULL", { replacements: { id: user.id }, transaction });
+                await sequelize.query("UPDATE auth_refresh_tokens SET revoked_at = NOW() WHERE revoked_at IS NULL AND session_id IN (SELECT id FROM auth_sessions WHERE user_id = :id)", { replacements: { id: user.id }, transaction });
+                return true;
+            });
+            if (!changed) return res.status(401).json({ message: 'Invalid credentials or expired session' });
+            await audit(req, 'PASSWORD_CHANGED', authUser.id);
             return res.status(200).json({
                 message:
                     'Password changed successfully',
@@ -953,14 +840,6 @@ export const verifyRegistrationEmail = async (
             });
         }
 
-        user.email_verified_at = new Date();
-
-        await user.save({
-            fields: ['email_verified_at'],
-            validate: false,
-            hooks: false,
-        });
-
         const sessionUser = {
             id: user.id,
             email: user.email,
@@ -968,9 +847,16 @@ export const verifyRegistrationEmail = async (
             role: user.role,
         };
 
+        // Email verification must not bypass session registration.
+        const session = await SecureSessionService.create(
+            user.id,
+            user.auth_version || 0
+        );
+
         const token = signJWT({
             ...sessionUser,
-            authVersion: user.auth_version || 0,
+            sid: session.sessionId,
+            authVersion: session.authVersion,
         });
 
         await audit(req, 'EMAIL_VERIFIED', user.id);
@@ -983,6 +869,7 @@ export const verifyRegistrationEmail = async (
                 : (merchant?.name || 'Merchant')
         );
 
+        setRefreshCookie(res, session);
         return res.json({
             message: 'Email verified successfully.',
             token,
@@ -1016,7 +903,7 @@ export const resendRegistrationOtp = async (
             const code = await issueChallenge(user.id, 'verify_email');
 
             await sendMail(
-                user.email,
+                getRegistrationOtpRecipient(user.email),
                 'PayVerify verification code',
                 `<p>Your new code: <strong>${code}</strong>.</p>
                  <p>Expires in 10 minutes.</p>`
@@ -1035,5 +922,92 @@ export const resendRegistrationOtp = async (
         return res.status(503).json({
             message: 'Unable to send verification code. Please try again later.',
         });
+    }
+};
+
+/* =========================================================================
+ * POST /api/auth/logout
+ *
+ * Revoke the authenticated session and its refresh tokens.
+ * ========================================================================= */
+
+export const logout = async (
+    req: Request,
+    res: Response
+) => {
+    res.setHeader('Cache-Control', 'no-store');
+
+    const authUser = req.user as {
+        id?: number;
+        sid?: string;
+    } | undefined;
+
+    const userId = authUser?.id;
+    const sessionId = authUser?.sid;
+
+    if (
+        typeof userId !== 'number' ||
+        !Number.isSafeInteger(userId) ||
+        userId <= 0 ||
+        typeof sessionId !== 'string' ||
+        !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(sessionId)
+    ) {
+        return res.status(401).json({
+            message: 'Invalid or expired session.'
+        });
+    }
+
+    try {
+        const revoked = await SecureSessionService.revoke(
+            sessionId,
+            userId
+        );
+
+        if (!revoked) {
+            return res.status(401).json({
+                message: 'Invalid or expired session.'
+            });
+        }
+
+        clearRefreshCookie(res);
+        await audit(req, 'LOGOUT_SUCCESS', userId);
+
+        return res.status(200).json({
+            message: 'Logout successful'
+        });
+
+    } catch {
+        console.error('Session revocation failed');
+
+        return res.status(503).json({
+            message: 'Unable to complete logout. Please retry.'
+        });
+    }
+};
+
+
+
+export const refreshSession = async (req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    try {
+        getJwtSecret();
+        const result = await SecureSessionService.rotate(readRefreshCookie(req));
+        if (result.status !== 'ROTATED') {
+            clearRefreshCookie(res);
+            return res.status(401).json({ message: 'Session expired. Please log in again.' });
+        }
+        const grant = result.grant;
+        const user = await User.findByPk(grant.userId);
+        if (!user || !(await SecureSessionService.isActive(grant.sessionId, grant.userId, grant.authVersion))) {
+            clearRefreshCookie(res);
+            return res.status(401).json({ message: 'Session expired.' });
+        }
+        const merchant = await Merchant.findOne({ where: { userId: user.id } });
+        const identity = { id: user.id, email: user.email, role: user.role, name: merchant?.name || 'Merchant' };
+        const token = signJWT({ ...identity, sid: grant.sessionId, authVersion: grant.authVersion });
+        setRefreshCookie(res, grant);
+        return res.json({ token, user: identity });
+    } catch {
+        return res.status(503).json({ message: 'Session refresh unavailable.' });
     }
 };

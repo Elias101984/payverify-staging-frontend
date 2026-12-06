@@ -1,4 +1,4 @@
-﻿import { QueryTypes, Transaction } from 'sequelize';
+import { QueryTypes, Transaction } from 'sequelize';
 import { sequelize } from '../config/db';
 
 export interface VerifiedChargeInput {
@@ -9,6 +9,7 @@ export interface VerifiedChargeInput {
     amountKobo: number;
     currency: string;
     verifiedAt: Date;
+    gatewayFeeKobo?: number | null;
 }
 
 export class VerifiedChargeRegistrationService {
@@ -76,7 +77,30 @@ export class VerifiedChargeRegistrationService {
             }
         );
 
+        const persistGatewayFee = async (chargeId: string) => {
+            const fee = input.gatewayFeeKobo;
+
+            if (
+                typeof fee !== 'number' ||
+                !Number.isSafeInteger(fee) ||
+                fee < 0 ||
+                fee > amountKobo
+            ) return;
+
+            await sequelize.query(`
+                UPDATE paystack_charges
+                SET gateway_fee_kobo = :fee,
+                    gateway_fee_verified_at = NOW()
+                WHERE id = :chargeId
+                  AND gateway_fee_kobo IS NULL
+            `, {
+                transaction,
+                replacements: { fee, chargeId }
+            });
+        };
+
         if (rows.length) {
+            await persistGatewayFee(rows[0].id);
             return { chargeId: rows[0].id, created: true };
         }
 
@@ -119,6 +143,7 @@ export class VerifiedChargeRegistrationService {
             throw new Error('Verified charge identity conflict');
         }
 
+        await persistGatewayFee(charge.id);
         return { chargeId: charge.id, created: false };
     }
 }

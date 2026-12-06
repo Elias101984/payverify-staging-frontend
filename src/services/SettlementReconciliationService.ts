@@ -1,5 +1,5 @@
 import { sequelize } from '../config/db';
-import Merchant from '../models/Merchant';
+import { QueryTypes } from 'sequelize';
 import { PaymentIntent } from '../models/PaymentIntent';
 import { PaystackService } from './PaystackService';
 
@@ -39,14 +39,21 @@ export class SettlementReconciliationService {
             return intent;
         }
 
-        const merchant = await Merchant.findByPk(
-            intent.merchant_id
+        const [routing] = await sequelize.query<{ subaccount_code: string; gateway_environment: string }>(
+            `SELECT s.subaccount_code, c.gateway_environment
+             FROM payment_commission_snapshots s
+             JOIN checkout_initializations c ON c.gateway_reference = s.gateway_reference
+             WHERE s.gateway_reference = :reference AND s.payment_intent_id = :intentId
+               AND s.merchant_id = :merchantId`, {
+                type: QueryTypes.SELECT,
+                replacements: { reference: intent.gateway_reference, intentId: intent.id, merchantId: intent.merchant_id }
+            }
         );
-
-        const subaccountId = Number(
-            merchant?.paystack_subaccount_id || 0
-        );
-
+        const gatewayEnvironment = routing ? this.paystack.getGatewayEnvironment() : null;
+        if (routing && routing.gateway_environment !== gatewayEnvironment) {
+            throw new Error('Payment settlement gateway environment mismatch.');
+        }
+        const subaccountId = routing ? await this.paystack.fetchSubaccountId(routing.subaccount_code) : 0;
         if (!Number.isSafeInteger(subaccountId) || subaccountId <= 0) {
             await sequelize.transaction(async (dbTransaction) => {
                 const lockedIntent = await PaymentIntent.findByPk(intent.id, {
@@ -88,6 +95,7 @@ export class SettlementReconciliationService {
             return intent;
         }
 
+        const from = intent.paid_at?.toISOString().slice(0, 10);
         let apiRequests = 0;
 
         for (
@@ -103,7 +111,8 @@ export class SettlementReconciliationService {
 
             const response = await this.paystack.listSettlements(
                 subaccountId,
-                settlementPage
+                settlementPage,
+                from ? `${from}T00:00:00.000Z` : undefined
             );
 
             if (response?.status !== true || !Array.isArray(response?.data)) {
@@ -113,6 +122,7 @@ export class SettlementReconciliationService {
             const settlements = response.data;
 
             for (const settlement of settlements) {
+                if (settlement?.domain !== gatewayEnvironment || settlement?.currency !== 'NGN') continue;
                 const settlementId = Number(settlement?.id || 0);
 
                 if (!Number.isSafeInteger(settlementId) || settlementId <= 0) {
@@ -149,8 +159,9 @@ export class SettlementReconciliationService {
 
                     const match = transactions.find(
                         (item: any) =>
-                            String(item?.reference || '') ===
-                            intent.gateway_reference
+                            item?.reference === intent.gateway_reference &&
+                            item.domain === gatewayEnvironment && item.currency === 'NGN' &&
+                            item.status === 'success' && item.amount === Math.round(Number(intent.amount) * 100)
                     );
 
                     if (match) {
@@ -211,8 +222,8 @@ export class SettlementReconciliationService {
                                 {
                                     settlement_status: normalizedStatus,
                                     paystack_settlement_id: settlementId,
-                                    settlement_amount_kobo:
-                                        Number(match.amount || 0),
+                                    // Paystack reports the gross charge here. The payout amount belongs to the batch.
+                                    settlement_amount_kobo: null,
                                     settlement_date:
                                         parsedDate &&
                                         !Number.isNaN(parsedDate.getTime())

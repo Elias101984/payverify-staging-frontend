@@ -239,6 +239,55 @@ export default function InvoicePayPage() {
         };
     }, [invoiceToken, shouldConfirm, loadInvoice]);
 
+    const downloadReceipt = async () => {
+        try {
+            const response = await api.get(
+                `/public/invoices/${encodeURIComponent(invoiceToken)}/receipt`,
+                { responseType: "blob" }
+            );
+
+            const blob = new Blob([response.data], {
+                type: "application/pdf",
+            });
+
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+
+            link.href = url;
+            link.download = `PV-RCP-${payload?.invoice.id}.pdf`;
+
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+
+            window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+
+        } catch {
+            toast.error("Unable to download receipt. Please try again.");
+        }
+    };
+
+    const shareReceipt = async () => {
+        const url = new URL(window.location.pathname, window.location.origin).href;
+
+        try {
+            if (navigator.share) {
+                await navigator.share({
+                    title: "PayVerify Payment Receipt",
+                    text: "View your verified payment receipt.",
+                    url,
+                });
+            } else {
+                await navigator.clipboard.writeText(url);
+                toast.success("Receipt link copied.");
+            }
+        } catch (error) {
+            if (!(error instanceof Error) || error.name !== "AbortError") {
+                toast.error("Unable to share receipt.");
+            }
+        }
+    };
+
     const handlePay = async () => {
         if (!payload?.invoice.id) return;
 
@@ -356,21 +405,36 @@ export default function InvoicePayPage() {
                         {payload.payment.reference && (
                             <div><span>Payment reference</span><strong className="pv-reference">{payload.payment.reference}</strong></div>
                         )}
-                        <div>
-                            <span>Settlement</span>
-                            <strong>
-                                {["success", "settled"].includes(String(payload.payment.settlementStatus || "").toLowerCase())
-                                    ? "CONFIRMED"
-                                    : "AWAITING PAYSTACK SETTLEMENT"}
-                            </strong>
-                            {payload.payment.settlementId && (
-                                <small>Paystack settlement #{payload.payment.settlementId}</small>
-                            )}
-                        </div>
+
                     </div>
-                    <Button className="mt-4 pv-print-button" variant="outline-light" onClick={() => window.print()}>
-                        Print receipt
-                    </Button>
+                    {Boolean(payload.order?.items?.length) && (
+                        <div className="pv-order-summary pv-receipt-items">
+                            <h2>Purchase details</h2>
+                            {payload.order?.items.map(item => (
+                                <div className="pv-line-item" key={item.id}>
+                                    <div>
+                                        <strong>{item.name}</strong>
+                                        <small>Qty: {item.quantity}</small>
+                                    </div>
+                                    <span>{formatNaira(item.lineTotal)}</span>
+                                </div>
+                            ))}
+                        </div>
+                    )}
+
+                    <div className="pv-receipt-actions pv-download-actions">
+                        <Button variant="success" onClick={downloadReceipt}>
+                            Download receipt
+                        </Button>
+
+                        <Button variant="outline-light" onClick={() => window.print()}>
+                            Print
+                        </Button>
+
+                        <Button variant="outline-light" onClick={shareReceipt}>
+                            Share
+                        </Button>
+                    </div>
                     <div className="pv-receipt-actions">
                         <a href="/dashboard" className="pv-return-button">
                             Return to PayVerify
@@ -397,7 +461,7 @@ export default function InvoicePayPage() {
                         <h1>{payload.order?.reference || `#${payload.invoice.id}`}</h1>
                     </div>
                     <Badge bg={shouldConfirm ? "info" : "warning"}>
-                        {shouldConfirm ? "Confirming payment" : "Awaiting payment"}
+                        {shouldConfirm ? "Payment pending" : "Awaiting payment"}
                     </Badge>
                 </div>
 
@@ -709,6 +773,16 @@ const Styles = () => (
                 padding: 12px;
             }
         }
+        .pv-download-actions {
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-top: 22px;
+        }
+
+        .pv-receipt-items {
+            text-align: left;
+        }
+
         @media print {
             @page { size:auto; margin:12mm; }
             body { background:#fff !important; }

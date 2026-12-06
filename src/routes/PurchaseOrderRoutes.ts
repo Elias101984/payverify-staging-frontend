@@ -1,4 +1,4 @@
-﻿// =============================================================================
+// =============================================================================
 // src/routes/PurchaseOrderRoutes.ts
 // Purchase Order Routes — PAYMENT-RECOVERY PRODUCTION VERSION
 // =============================================================================
@@ -34,6 +34,8 @@ import { PurchaseOrderController } from '../controllers/PurchaseOrderController'
 import { PurchaseOrderService } from '../services/PurchaseOrderService';
 
 import { authenticate } from '../middlewares/authMiddleware';
+import { requireApprovedMerchant } from '../middlewares/merchantApprovalMiddleware';
+import { authorizeRoles } from '../middlewares/roleMiddleware';
 
 
 // =============================================================================
@@ -65,6 +67,15 @@ export const createPurchaseOrderRoutes = (
     router.post(
         '/',
         authenticate,
+        authorizeRoles(['merchant']),
+        requireApprovedMerchant,
+        controller.createPurchaseOrder.bind(controller)
+    );
+
+    router.post(
+        '/on-behalf-of/:merchantId',
+        authenticate,
+        authorizeRoles(['admin']),
         controller.createPurchaseOrder.bind(controller)
     );
 
@@ -78,6 +89,7 @@ export const createPurchaseOrderRoutes = (
     router.get(
         '/stats',
         authenticate,
+        requireApprovedMerchant,
         controller.getPurchaseOrderStats.bind(controller)
     );
 
@@ -89,6 +101,7 @@ export const createPurchaseOrderRoutes = (
     router.get(
         '/',
         authenticate,
+        requireApprovedMerchant,
         controller.getAllPurchaseOrders.bind(controller)
     );
 
@@ -100,6 +113,7 @@ export const createPurchaseOrderRoutes = (
     router.get(
         '/:id',
         authenticate,
+        requireApprovedMerchant,
         controller.getPurchaseOrderById.bind(controller)
     );
 
@@ -116,6 +130,7 @@ export const createPurchaseOrderRoutes = (
     router.post(
         '/:id/payment-request',
         authenticate,
+        requireApprovedMerchant,
         controller.createPaymentRequest.bind(controller)
     );
 
@@ -127,6 +142,7 @@ export const createPurchaseOrderRoutes = (
     router.put(
         '/:id',
         authenticate,
+        requireApprovedMerchant,
         controller.updatePurchaseOrder.bind(controller)
     );
 
@@ -138,6 +154,7 @@ export const createPurchaseOrderRoutes = (
     router.put(
         '/:id/status',
         authenticate,
+        requireApprovedMerchant,
         controller.updatePurchaseOrderStatus.bind(controller)
     );
 
@@ -149,6 +166,7 @@ export const createPurchaseOrderRoutes = (
     router.delete(
         '/:id',
         authenticate,
+        requireApprovedMerchant,
         controller.deletePurchaseOrder.bind(controller)
     );
 
@@ -160,6 +178,7 @@ export const createPurchaseOrderRoutes = (
     router.post(
         '/:id/items',
         authenticate,
+        requireApprovedMerchant,
         controller.addItemToPurchaseOrder.bind(controller)
     );
 
@@ -171,6 +190,7 @@ export const createPurchaseOrderRoutes = (
     router.patch(
         '/:id/status',
         authenticate,
+        requireApprovedMerchant,
         controller.updatePurchaseOrderStatus.bind(controller)
     );
 

@@ -116,7 +116,27 @@ export class PurchaseOrderController {
                 return;
             }
 
-            const merchant = await this.getAuthenticatedMerchant(req, res);
+            const target = req.params.merchantId;
+            let merchant: Merchant | null;
+            if (target !== undefined) {
+                const merchantId = Number(target);
+                if (!/^\d+$/.test(String(target)) || !Number.isSafeInteger(merchantId) || merchantId <= 0) {
+                    res.status(400).json({ success: false, message: 'Select a valid merchant.' });
+                    return;
+                }
+                merchant = await Merchant.findByPk(merchantId);
+                if (!merchant) {
+                    res.status(404).json({ success: false, message: 'Merchant not found.' });
+                    return;
+                }
+                if (merchant.status !== 'approved' || !/^ACCT_[A-Za-z0-9]{1,95}$/.test(merchant.paystack_subaccount_code ?? '') ||
+                    !(Number(merchant.paystack_subaccount_id) > 0)) {
+                    res.status(403).json({ success: false, message: 'Select an active merchant with a linked settlement account.' });
+                    return;
+                }
+            } else {
+                merchant = await this.getAuthenticatedMerchant(req, res);
+            }
 
             if (!merchant) {
                 return;
@@ -128,7 +148,7 @@ export class PurchaseOrderController {
             const collectPayment =
                 req.body?.collectPayment !== false;
 
-            // Do not mutate req.body and do not accept merchantId from the client.
+            // Use the authenticated merchant or the target of the admin-only route.
             // collectPayment is a workflow command, not a PurchaseOrder column.
             const {
                 collectPayment: ignoredCollectPayment,

@@ -1,5 +1,5 @@
-﻿// =============================================================================
-// InvoicePaymentController.ts (V2 — VERIFICATION-FIRST PAYMENT FLOW)
+// =============================================================================
+// InvoicePaymentController.ts (V2 â€” VERIFICATION-FIRST PAYMENT FLOW)
 // =============================================================================
 //
 // PURPOSE
@@ -8,11 +8,11 @@
 //
 // WHAT CHANGED
 // -----------------------------------------------------------------------------
-// ✅ Kept legacy initializeInvoicePayment() so existing working flows do not break.
-// ✅ Added startPayment() for the new verification-first flow.
-// ✅ Added continuePayment() for Paystack initialization after user acknowledgment.
-// ✅ Moved Paystack initialization logic for the V2 flow into PaymentInitializationService.
-// ✅ Kept the existing hardened Paystack webhook logic intact.
+// âœ… Kept legacy initializeInvoicePayment() so existing working flows do not break.
+// âœ… Added startPayment() for the new verification-first flow.
+// âœ… Added continuePayment() for Paystack initialization after user acknowledgment.
+// âœ… Moved Paystack initialization logic for the V2 flow into PaymentInitializationService.
+// âœ… Kept the existing hardened Paystack webhook logic intact.
 //
 // WHY
 // -----------------------------------------------------------------------------
@@ -479,13 +479,122 @@ export const continuePayment = async (
 
         return res.json(result);
     } catch (error: any) {
-        console.error("continuePayment error:", error);
+        const message =
+            error instanceof Error ? error.message : "";
+
+        const knownErrors: Record<
+            string,
+            { status: number; message: string }
+        > = {
+            CHECKOUT_EXPIRED: {
+                status: 410,
+                message:
+                    "This payment request has expired. Please contact the merchant.",
+            },
+            CHECKOUT_ALREADY_PAID: {
+                status: 409,
+                message:
+                    "Payment has already been received. Refresh to view your receipt.",
+            },
+            CHECKOUT_PAYMENT_PROCESSING: {
+                status: 409,
+                message:
+                    "Your payment is being confirmed. Please refresh shortly.",
+            },
+            CHECKOUT_RECOVERY_REQUIRED: {
+                status: 409,
+                message:
+                    "This checkout requires recovery. Your invoice is preserved.",
+            },
+            CHECKOUT_ENVIRONMENT_MISMATCH: {
+                status: 409,
+                message:
+                    "This checkout cannot be resumed in the current payment environment.",
+            },
+            CHECKOUT_INITIALIZATION_IN_PROGRESS: {
+                status: 409,
+                message:
+                    "Payment initialization is already in progress.",
+            },
+        };
+
+        if (message === 'MERCHANT_SUSPENDED') {
+            return res.status(403).json({success:false,code:message,message:'This merchant cannot accept new payments at this time.'});
+        }
+
+        const known = Object.prototype.hasOwnProperty.call(
+            knownErrors,
+            message
+        ) ? knownErrors[message] : undefined;
+
+        if (known) {
+            return res.status(known.status).json({
+                success: false,
+                code: message,
+                message: known.message,
+            });
+        }
+
+        if (message === "Payment intent has expired") {
+            return res.status(410).json({
+                success: false,
+                code: "CHECKOUT_EXPIRED",
+                message:
+                    "This payment request has expired. Please contact the merchant.",
+            });
+        }
+
+        if (message.startsWith("The previous checkout was not found")) {
+            return res.status(409).json({
+                success: false,
+                code: "CHECKOUT_RECOVERY_REQUIRED",
+                message:
+                    "Your invoice is preserved and requires checkout recovery.",
+            });
+        }
+
+        if (message.startsWith("Payment gateway is not configured")) {
+            return res.status(503).json({
+                success: false,
+                code: "PAYMENT_GATEWAY_UNAVAILABLE",
+                message:
+                    "Payment service is temporarily unavailable.",
+            });
+        }
+
+        // Do not log raw Axios errors or authorization headers.
+        const diagnosticError = error as {
+            name?: string;
+            code?: string;
+            response?: {
+                status?: number;
+                data?: {
+                    code?: string;
+                };
+            };
+        };
+
+        const safeCode = (value: unknown) =>
+            typeof value === "string" &&
+            /^[A-Za-z0-9_-]{1,80}$/.test(value)
+                ? value
+                : undefined;
+
+        console.error("continuePayment failed", {
+            invoiceId: Number(req.params.invoiceId),
+            errorType: safeCode(diagnosticError?.name),
+            errorCode: safeCode(diagnosticError?.code),
+            gatewayHttpStatus:
+                diagnosticError?.response?.status,
+            gatewayErrorCode:
+                safeCode(diagnosticError?.response?.data?.code),
+        });
 
         return res.status(500).json({
             success: false,
+            code: "PAYMENT_INITIALIZATION_FAILED",
             message:
-                error.message ||
-                "Unable to continue payment.",
+                "Unable to continue payment. Please contact support.",
         });
     }
 };
@@ -542,7 +651,7 @@ export const handlePaystackWebhook = async (
 
         if (!isValid) {
             console.warn(
-                "❌ Invalid Paystack signature"
+                "âŒ Invalid Paystack signature"
             );
 
             return res.sendStatus(401);
@@ -765,7 +874,7 @@ export const handlePaystackWebhook = async (
         }
 
         console.log(
-            "✅ Paystack payment status updated:",
+            "âœ… Paystack payment status updated:",
             {
                 reference,
                 transactionId:

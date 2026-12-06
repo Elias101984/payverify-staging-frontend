@@ -1,4 +1,4 @@
-﻿import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
 import {
@@ -87,6 +87,7 @@ const LoginPage: React.FC = () => {
         widgetIdRef.current = window.turnstile.render(captchaRef.current, {
             sitekey: TURNSTILE_SITE_KEY,
             theme: 'dark',
+                    appearance: 'interaction-only',
             callback: (token: string) => {
                 setCaptchaToken(token);
                 setError(null);

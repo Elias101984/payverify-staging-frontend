@@ -1,4 +1,4 @@
-﻿// src/components/CreatePurchaseOrderModal.tsx
+// src/components/CreatePurchaseOrderModal.tsx
 // ----------------------------------------------------------------------------------
 // PAYVERIFY — Create Purchase Order Modal
 //
@@ -48,6 +48,8 @@ interface ItemForm {
     unitPrice: string;
 }
 
+type OrderMerchant = { id: number; name: string; operational_status: string };
+
 //interface User {
 //    id: string;
 //    email: string;
@@ -96,9 +98,26 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
     const { token, /*user*/ } = useAuth();
 
     const [loading, setLoading] = useState(false);
+    const [merchantId, setMerchantId] = useState('');
+    const [merchants, setMerchants] = useState<OrderMerchant[] | null>(null);
+    const [merchantError, setMerchantError] = useState('');
     const [isOnline, setIsOnline] = useState(
         () => typeof navigator === 'undefined' || navigator.onLine
     );
+
+    useEffect(() => {
+        if (!isAdmin || !open || !token) return;
+        const request = new AbortController();
+        setMerchantId('');
+        setMerchants(null);
+        setMerchantError('');
+        void api.get<OrderMerchant[]>('/merchants', { signal: request.signal }).then(({ data }) => {
+            if (!request.signal.aborted) setMerchants(data.filter(merchant => merchant.operational_status === 'ACTIVE'));
+        }).catch(() => {
+            if (!request.signal.aborted) setMerchantError('Unable to load active merchants. Reopen the form to retry.');
+        });
+        return () => request.abort();
+    }, [isAdmin, open, token]);
 
     // Persist form state across modal remounts
     const formCacheRef = useRef<PurchaseOrderFormData | null>(null);
@@ -182,7 +201,7 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
 
         e.preventDefault();
 
-        if (!token)
+        if (!token || loading || (isAdmin && (!merchantId || !isOnline)))
             return;
        
 
@@ -249,8 +268,8 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
 
             // Capture locally when the device is offline.  Paystack is not
             // opened here and no paid receipt can be produced offline.
-            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-                await enqueueOfflineOrder(payload);
+            if (!isAdmin && typeof navigator !== 'undefined' && navigator.onLine === false) {
+                await enqueueOfflineOrder(payload, token);
                 toast.info(
                     'Offline order saved. It will sync automatically when you are online; payment has not started.'
                 );
@@ -260,7 +279,7 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
             }
 
             const response = await api.post(
-                "/purchase-orders",
+                isAdmin ? `/purchase-orders/on-behalf-of/${merchantId}` : '/purchase-orders',
                 payload,
                 {
                     headers: {
@@ -287,9 +306,9 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
         }
         catch (error: any) {
 
-            if (isOfflineNetworkError(error) && payloadForOfflineCapture) {
+            if (!isAdmin && isOfflineNetworkError(error) && payloadForOfflineCapture) {
                 try {
-                    await enqueueOfflineOrder(payloadForOfflineCapture);
+                    await enqueueOfflineOrder(payloadForOfflineCapture, token);
                     toast.info(
                         'Connection lost. Order saved offline and will sync automatically when you are online.'
                     );
@@ -389,7 +408,7 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
                 <Modal.Header closeButton className="pv-modal-header">
 
                     <Modal.Title className="text-light">
-                        Create Purchase Order
+                        {isAdmin ? 'Create order on behalf of a merchant' : 'Create Purchase Order'}
                     </Modal.Title>
 
                 </Modal.Header>
@@ -398,14 +417,29 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
 
                     {!isOnline && (
                         <div className="pv-offline-callout" role="status">
+                            {isAdmin ? <span>Reconnect to create an order on behalf of a merchant.</span> : <>
                             <strong>Offline capture is on.</strong>
                             <span>
                                 Save the order now; it will sync when the connection returns. Paystack payment starts only after sync.
                             </span>
+                            </>}
                         </div>
                     )}
 
                     <Form onSubmit={handleSubmit}>
+
+                        {isAdmin && <Form.Group controlId="order-merchant">
+                            <Form.Label>Merchant</Form.Label>
+                            <Form.Select required value={merchantId} disabled={loading || !merchants?.length}
+                                onChange={event => setMerchantId(event.target.value)}>
+                                <option value="">{merchants ? 'Select an active merchant' : 'Loading active merchants…'}</option>
+                                {merchants?.map(merchant => <option key={merchant.id} value={merchant.id}>
+                                    {merchant.name} (#{merchant.id})
+                                </option>)}
+                            </Form.Select>
+                            {merchantError && <p role="alert">{merchantError}</p>}
+                            {merchants?.length === 0 && <p>No active merchants are available.</p>}
+                        </Form.Group>}
 
                         <Form.Group className="mt-3">
 
@@ -565,7 +599,7 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
 
                         <Button
                             type="submit"
-                            disabled={loading}
+                            disabled={loading || (isAdmin && (!merchantId || !isOnline))}
                             className="pv-primary-btn"
                         >
                             {loading

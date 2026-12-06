@@ -1,3 +1,4 @@
+import settlementAccountRoutes from './settlementAccountRoutes';
 // src/routes/merchantRoutes.ts
 import express from 'express';
 import {
@@ -10,6 +11,7 @@ import { verifyJwtMiddleware } from '../middlewares/authMiddleware';
 import { authorizeRoles } from '../middlewares/roleMiddleware';
 
 const router = express.Router();
+router.use('/settlement-account', settlementAccountRoutes);
 
 /**
  * @swagger

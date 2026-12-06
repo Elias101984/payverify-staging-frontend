@@ -60,6 +60,8 @@ export interface PaystackVerifyResponse {
         status: string;
         amount: number;
         currency: string;
+        domain?: string;
+        fees?: number | null;
         paid_at?: string | null;
         channel?: string;
         gateway_response?: string;
@@ -69,11 +71,40 @@ export interface PaystackVerifyResponse {
 
 export class PaystackService {
 
-    private readonly baseUrl =
-        process.env.PAYSTACK_BASE_URL || "https://api.paystack.co";
+    private readonly baseUrl = "https://api.paystack.co";
 
     private readonly secretKey =
         process.env.PAYSTACK_SECRET_KEY || "";
+
+    getGatewayEnvironment(): "test" | "live" {
+        this.assertConfigured();
+
+        return this.secretKey.trim().startsWith("sk_live_")
+            ? "live"
+            : "test";
+    }
+
+    assertConfigured(): void {
+        if (
+            !/^sk_(live|test)_[A-Za-z0-9]+$/.test(
+                this.secretKey.trim()
+            )
+        ) {
+            throw new Error(
+                "Payment gateway is not configured. Please contact support."
+            );
+        }
+    }
+
+    static isTransactionNotFound(error: unknown): boolean {
+        if (!axios.isAxiosError(error)) return false;
+
+        return (
+            error.response?.status === 400 &&
+            error.response?.data?.status === false &&
+            error.response?.data?.code === "transaction_not_found"
+        );
+    }
 
     private get headers() {
         return {
@@ -128,12 +159,17 @@ export class PaystackService {
                     ? { bearer: payload.bearer }
                     : {})
             },
-            { headers: this.headers }
+            { headers: this.headers, maxRedirects: 0, timeout: 15000 }
         );
 
-        // NOTE:
-        // We trust Paystack response shape here.
-        return res.data as PaystackInitializeResponse;
+        const result = res.data as PaystackInitializeResponse;
+        const checkout = new URL(result?.data?.authorization_url || 'about:blank');
+        if (result?.status !== true || result.data.reference !== payload.reference ||
+            typeof result.data.access_code !== 'string' || !result.data.access_code ||
+            checkout.origin !== 'https://checkout.paystack.com' || checkout.username || checkout.password) {
+            throw new Error('Paystack checkout response could not be verified.');
+        }
+        return result;
     }
 
     // -------------------------------------------------------------------------
@@ -208,7 +244,7 @@ export class PaystackService {
 
         const res = await axios.get(
             `${this.baseUrl}/transaction/verify/${encodeURIComponent(reference)}`,
-            { headers: this.headers }
+            { headers: this.headers, maxRedirects: 0, timeout: 15000 }
         );
 
         return res.data as PaystackVerifyResponse;
@@ -243,15 +279,55 @@ export class PaystackService {
         const res = await axios.post(
             `${this.baseUrl}/subaccount`,
             { ...payload, percentage_charge: payload.percentage_charge ?? 0 },
-            { headers: this.headers }
+            { headers: this.headers, maxRedirects: 0, timeout: 15000 }
         );
         return res.data as PaystackSubaccountResponse;
     }
 
-    async listSettlements(subaccountId: number, page: number = 1): Promise<any> {
+    async createTestSubaccount(payload: {
+        business_name: string;
+        settlement_bank: string;
+        account_number: string;
+    }): Promise<PaystackSubaccountResponse> {
+        if (process.env.NODE_ENV !== 'development' || process.env.DATABASE_URL ||
+            process.env.DB_HOST !== '127.0.0.1' || process.env.DB_NAME !== 'pv_unified_local_v2' ||
+            process.env.OWNERSHIP_WORKFLOW_LOCAL_ENABLED !== 'true' ||
+            process.env.SETTLEMENT_ACTIVATION_TEST_ENABLED !== 'true' ||
+            this.getGatewayEnvironment() !== 'test') {
+            throw new Error('Local Paystack test activation is disabled.');
+        }
+        const response = await axios.post(
+            `${this.baseUrl}/subaccount`,
+            { ...payload, percentage_charge: 0 },
+            { headers: this.headers, timeout: 15000, maxRedirects: 0 }
+        );
+        const data = response.data;
+        if (data?.status !== true || data.data?.domain !== 'test' ||
+            !Number.isSafeInteger(data.data?.id) || data.data.id <= 0 ||
+            !/^ACCT_[A-Za-z0-9]+$/.test(data.data?.subaccount_code || '')) {
+            throw new Error('Paystack test subaccount creation could not be confirmed.');
+        }
+        return data;
+    }
+
+    async fetchSubaccountId(code: string): Promise<number> {
+        const domain = this.getGatewayEnvironment();
+        if (!/^ACCT_[A-Za-z0-9]+$/.test(code)) throw new Error('Invalid Paystack subaccount reference.');
+        const result = await axios.get(`${this.baseUrl}/subaccount/${encodeURIComponent(code)}`, {
+            headers: this.headers, maxRedirects: 0, timeout: 15000
+        });
+        const account = result.data?.data;
+        if (result.data?.status !== true || account?.domain !== domain ||
+            account.subaccount_code !== code || !Number.isSafeInteger(account.id) || account.id <= 0) {
+            throw new Error('Payment settlement subaccount could not be confirmed.');
+        }
+        return account.id;
+    }
+
+    async listSettlements(subaccountId: number, page: number = 1, from?: string): Promise<any> {
         const res = await axios.get(`${this.baseUrl}/settlement`, {
-            headers: this.headers,
-            params: { subaccount: subaccountId, perPage: 50, page },
+            headers: this.headers, maxRedirects: 0, timeout: 15000,
+            params: { subaccount: subaccountId, perPage: 50, page, from },
         });
         return res.data;
     }
@@ -259,7 +335,7 @@ export class PaystackService {
     async listSettlementTransactions(settlementId: number, page: number = 1): Promise<any> {
         const res = await axios.get(
             `${this.baseUrl}/settlement/${settlementId}/transactions`,
-            { headers: this.headers, params: { perPage: 100, page } }
+            { headers: this.headers, maxRedirects: 0, timeout: 15000, params: { perPage: 100, page } }
         );
         return res.data;
     }

@@ -1,0 +1,702 @@
+/* =========================================================
+   PAYVERIFY - RESPONSIVE APPLICATION LAYOUT
+   Desktop appearance preserved.
+   ========================================================= */
+
+@media screen and (max-width: 991.98px) {
+
+    /* Navigation */
+
+    body .navbar .container-fluid {
+        min-width: 0;
+        gap: 8px;
+    }
+
+    body .navbar-collapse {
+        min-width: 0;
+        padding: 12px 0;
+    }
+
+    body .navbar .navbar-text {
+        display: block;
+        overflow-wrap: anywhere;
+        margin-bottom: 10px;
+    }
+
+    body .navbar .nav-link {
+        min-height: 44px;
+        display: flex;
+        align-items: center;
+    }
+
+    /* Dashboard heading and actions */
+
+    body .pv-dash-bg > .container >
+    .d-flex.justify-content-between.mb-3 {
+        flex-direction: column;
+        align-items: stretch !important;
+        gap: 16px;
+    }
+
+    body .pv-dash-bg > .container >
+    .d-flex.justify-content-between.mb-3 >
+    .d-flex {
+        flex-wrap: wrap;
+        width: 100%;
+    }
+
+    body .pv-dash-bg > .container >
+    .d-flex.justify-content-between.mb-3 >
+    .d-flex > .btn {
+        flex: 1 1 140px;
+        white-space: normal;
+        min-height: 44px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    body .pv-dash-bg .pv-kpi-card {
+        height: 100%;
+    }
+
+    body .pv-dash-bg .pv-welcome {
+        overflow-wrap: anywhere;
+    }
+
+    body .pv-dash-bg .pv-tile-value {
+        overflow-wrap: anywhere;
+    }
+
+    /* Settings and approval workspace */
+
+    body .pv-shell .pv-panel,
+    body .pv-shell .pv-wrap,
+    body .pv-shell .pv-field {
+        min-width: 0;
+    }
+
+    body .pv-shell .pv-tablewrap {
+        max-width: 100%;
+        overflow-x: auto;
+    }
+}
+
+@media screen and (max-width: 767.98px) {
+
+    /* Base mobile sizing */
+
+    html {
+        -webkit-text-size-adjust: 100%;
+    }
+
+    body #root {
+        min-width: 0;
+        max-width: 100%;
+    }
+
+    body .container,
+    body .container-fluid {
+        max-width: 100%;
+    }
+
+    body .pv-dash-bg {
+        min-height: 100vh;
+        min-height: 100dvh;
+        padding-bottom: 24px;
+    }
+
+    body .pv-dash-bg > .container {
+        padding-left: 12px;
+        padding-right: 12px;
+        margin-top: 16px !important;
+    }
+
+    body .pv-dash-bg h2,
+    body .pv-financial-gloss h2 {
+        font-size: clamp(22px, 5.5vw, 30px);
+        overflow-wrap: anywhere;
+    }
+
+    /* Dashboard KPI grid */
+
+    body .pv-dash-bg .row.g-3.mt-2 {
+        --bs-gutter-x: 10px;
+        --bs-gutter-y: 10px;
+    }
+
+    body .pv-dash-bg .row.g-3.mt-2 >
+    .col-12.col-sm-6.col-xl-3 {
+        width: 50%;
+        flex: 0 0 50%;
+        min-width: 0;
+        display: flex;
+    }
+
+    body .pv-dash-bg .pv-kpi-card {
+        width: 100%;
+        min-height: 160px;
+        height: 100%;
+        border-radius: 16px;
+    }
+
+    body .pv-dash-bg .pv-kpi-card .pv-card-body {
+        padding: 12px !important;
+    }
+
+    body .pv-dash-bg .pv-tile-title {
+        font-size: .85rem;
+        line-height: 1.3;
+    }
+
+    body .pv-dash-bg .pv-tile-value {
+        font-size: clamp(18px, 5vw, 25px);
+        line-height: 1.2;
+    }
+
+    body .pv-dash-bg .pv-tile-desc {
+        font-size: .72rem;
+        line-height: 1.45;
+    }
+
+    body .pv-dash-bg .pv-tile-drilldown {
+        font-size: .72rem;
+    }
+
+    body .pv-dash-bg .pv-kpi-icon {
+        width: 30px;
+        height: 30px;
+    }
+
+    /* Quick actions */
+
+    body .pv-dash-bg .pv-quick-actions {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        padding: 12px;
+    }
+
+    body .pv-dash-bg .pv-quick-actions > div {
+        grid-column: 1 / -1;
+        min-width: 0;
+        margin: 0;
+    }
+
+    body .pv-dash-bg .pv-quick-actions > button {
+        width: 100%;
+        min-width: 0;
+        min-height: 44px;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    body .pv-dash-bg .pv-quick-actions > button.primary {
+        grid-column: 1 / -1;
+    }
+
+    body .pv-dash-bg .pv-new-order-content {
+        justify-content: center;
+        min-height: 44px !important;
+    }
+
+    body .pv-dash-bg .pv-glass-card >
+    .d-flex.justify-content-between {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    /* Financial dashboard */
+
+    body .pv-financial-gloss {
+        padding: 12px !important;
+        border-radius: 14px;
+    }
+
+    body .pv-financial-gloss > .d-flex {
+        gap: 14px;
+    }
+
+    body .pv-financial-gloss > .d-flex > .d-flex {
+        width: 100%;
+        flex-wrap: wrap;
+    }
+
+    body .pv-financial-gloss > .d-flex > .d-flex > .btn {
+        flex: 1 1 120px;
+        min-height: 44px;
+    }
+
+    body .pv-financial-gloss .row.g-3.mb-4 {
+        --bs-gutter-x: 10px;
+        --bs-gutter-y: 10px;
+    }
+
+    body .pv-financial-gloss .row.g-3.mb-4 >
+    .col-12.col-md-6.col-xl-4 {
+        width: 50%;
+        flex: 0 0 50%;
+        min-width: 0;
+    }
+
+    body .pv-financial-gloss .row .card {
+        min-height: 110px;
+        border-radius: 15px !important;
+    }
+
+    body .pv-financial-gloss .card-body {
+        padding: 12px !important;
+        min-width: 0;
+    }
+
+    body .pv-financial-gloss .card h4 {
+        font-size: clamp(17px, 4.6vw, 24px);
+        overflow-wrap: anywhere;
+    }
+
+    body .pv-financial-gloss .card small {
+        display: block;
+        font-size: .78rem;
+        line-height: 1.4;
+    }
+
+    body .pv-financial-gloss .alert {
+        font-size: .82rem;
+        overflow-wrap: anywhere;
+    }
+
+    /* Scrollable tables, without page overflow */
+
+    body .pv-dash-bg .table-responsive,
+    body .pv-financial-gloss .table-responsive,
+    body .pv-po-modal .table-responsive {
+        width: 100%;
+        max-width: 100%;
+        min-width: 0;
+        overflow-x: auto !important;
+        overscroll-behavior-x: contain;
+        -webkit-overflow-scrolling: touch;
+    }
+
+    body .pv-financial-gloss .table td,
+    body .pv-financial-gloss .table th,
+    body .pv-po-modal .table td,
+    body .pv-po-modal .table th {
+        font-size: .8rem;
+        padding: 10px !important;
+    }
+
+    /* Bootstrap mobile modals */
+
+    body .modal {
+        padding-left: 0 !important;
+        padding-right: 0 !important;
+    }
+
+    body .modal .modal-dialog {
+        width: calc(100% - 16px) !important;
+        max-width: calc(100% - 16px) !important;
+        margin: 8px auto !important;
+    }
+
+    body .modal .modal-content {
+        max-width: 100%;
+        min-width: 0;
+    }
+
+    body .modal .modal-dialog-centered {
+        min-height: calc(100% - 16px);
+    }
+
+    body .modal .modal-header,
+    body .modal .modal-footer {
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 12px !important;
+    }
+
+    body .modal .modal-title {
+        font-size: 1.15rem;
+        overflow-wrap: anywhere;
+    }
+
+    body .modal .modal-body {
+        min-width: 0;
+        max-height: 70vh;
+        max-height: 70dvh;
+        overflow-y: auto;
+        padding: 12px !important;
+    }
+
+    body .modal .modal-footer .btn {
+        flex: 1 1 auto;
+        min-height: 44px;
+    }
+
+    /* Purchase orders filters and pagination */
+
+    body .pv-po-modal .modal-body >
+    .d-flex {
+        flex-wrap: wrap;
+        gap: 10px !important;
+    }
+
+    body .pv-po-modal .modal-body >
+    .d-flex > .form-control,
+    body .pv-po-modal .modal-body >
+    .d-flex > .form-select {
+        flex: 1 1 100%;
+        width: 100%;
+        min-width: 0;
+    }
+
+    body .pv-po-modal .table {
+        min-width: 760px !important;
+    }
+
+    body .pv-po-modal .table .btn {
+        min-height: 40px;
+        white-space: normal;
+    }
+
+    /* Create purchase order form */
+
+    body .pv-modal-content .row {
+        --bs-gutter-x: 10px;
+        --bs-gutter-y: 10px;
+    }
+
+    body .pv-modal-content form .row.mb-2 {
+        padding: 10px 0;
+        margin-bottom: 14px !important;
+        border-bottom: 1px solid rgba(160,190,240,.18);
+    }
+
+    body .pv-modal-content form .row.mb-2 > .col {
+        flex: 0 0 100%;
+        width: 100%;
+        min-width: 0;
+    }
+
+    body .pv-modal-content form .row.mb-2 > .col-auto {
+        flex: 0 0 100%;
+        width: 100%;
+    }
+
+    body .pv-modal-content form .row.mb-2 > .col-auto > .btn {
+        width: 100%;
+    }
+
+    /* Touch-friendly form controls */
+
+    body .modal .form-control,
+    body .modal .form-select,
+    body .pv-shell input:not([type="checkbox"]):not([type="radio"]),
+    body .pv-shell select,
+    body .pv-shell textarea {
+        font-size: 16px !important;
+        min-height: 44px;
+        max-width: 100%;
+    }
+
+    body .modal .btn-close,
+    body .navbar-toggler {
+        min-width: 44px;
+        min-height: 44px;
+        box-sizing: border-box;
+    }
+
+    /* Custom modal overlays */
+
+    body .modal-overlay {
+        width: 100%;
+        height: 100%;
+        height: 100dvh;
+        padding: 12px;
+        overflow-y: auto;
+        align-items: safe center;
+    }
+
+    body .modal-container {
+        max-width: 100%;
+        padding: 18px;
+        max-height: calc(100dvh - 24px);
+        overflow-y: auto;
+    }
+
+    body .modal-actions {
+        flex-wrap: wrap;
+    }
+
+    body .modal-actions button {
+        flex: 1 1 auto;
+        min-height: 44px;
+    }
+
+    /* Login and verification */
+
+    body .pv-login-page {
+        min-height: 100dvh;
+        padding: 20px 12px !important;
+    }
+
+    body .pv-login-card {
+        padding: clamp(12px, 4vw, 24px) !important;
+        min-width: 0;
+        border-radius: 18px;
+    }
+
+    body .pv-login-card h1 {
+        font-size: 1.8rem !important;
+    }
+
+    body .pv-login-card .pv-input input {
+        min-width: 0;
+        font-size: 16px;
+    }
+
+    body .pv-login-card .pv-eye-button {
+        min-width: 44px;
+        min-height: 44px;
+    }
+
+    body .pv-login-card .pv-turnstile {
+        max-width: 100%;
+    }
+
+    /* Responsive settings */
+
+    body .pv-shell .pv-formgrid,
+    body .pv-shell .pv-profilegrid,
+    body .pv-shell .pv-statgrid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    body .pv-shell .pv-panel {
+        padding: 14px;
+    }
+
+    body .pv-shell .pv-primary,
+    body .pv-shell .pv-secondary,
+    body .pv-shell .pv-ghost {
+        min-height: 44px;
+        white-space: normal;
+    }
+
+    body .pv-shell .pv-pill {
+        white-space: normal;
+    }
+
+    body .pv-shell .pv-hero h1 {
+        font-size: 28px;
+    }
+
+    /* Media scaling */
+
+    body .pv-dash-bg img,
+    body .modal img,
+    body .pv-shell img,
+    body .pv-login-card img {
+        max-width: 100%;
+        height: auto;
+    }
+}
+
+/* Very narrow phones */
+
+@media screen and (max-width: 359px) {
+
+    body .pv-dash-bg .row.g-3.mt-2 >
+    .col-12.col-sm-6.col-xl-3,
+    body .pv-financial-gloss .row.g-3.mb-4 >
+    .col-12.col-md-6.col-xl-4 {
+        width: 100%;
+        flex: 0 0 100%;
+    }
+
+    body .pv-dash-bg .pv-quick-actions {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+/* Prevent desktop hover effects sticking on touchscreens */
+
+@media (hover: none) and (pointer: coarse) {
+
+    body .pv-dash-bg .pv-glass-card:hover,
+    body .pv-financial-gloss .row .card:hover {
+        transform: none !important;
+    }
+}
+
+/* =========================================================
+   PAYVERIFY MOBILE ORDER POLISH V1
+   ========================================================= */
+
+/* Equal-height dashboard cards on all screen sizes */
+
+body .pv-dash-bg .pv-kpi-card {
+    height: 100%;
+    width: 100%;
+    min-width: 0;
+}
+
+body .pv-dash-bg .row.g-3.mt-2 > div {
+    display: flex;
+    min-width: 0;
+}
+
+body .pv-dash-bg .pv-kpi-card .pv-card-body {
+    width: 100%;
+    min-width: 0;
+}
+
+body .pv-dash-bg .pv-recent-orders-layout {
+    min-width: 0;
+    width: 100%;
+}
+
+body .pv-dash-bg .pv-mobile-order-list {
+    display: none;
+}
+
+body .pv-dash-bg .pv-glass-card .text-muted {
+    color: #b8c9e1 !important;
+}
+
+body .pv-dash-bg .pv-desktop-order-table th {
+    color: #c4d3e8 !important;
+}
+
+body .pv-dash-bg .pv-quick-actions small {
+    color: #b8c9e1;
+}
+
+/* Phone and small tablet layout */
+
+@media screen and (max-width: 767.98px) {
+
+    body .pv-dash-bg .pv-desktop-order-table {
+        display: none !important;
+    }
+
+    body .pv-dash-bg .pv-mobile-order-list {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+
+    body .pv-dash-bg .pv-mobile-order-card {
+        display: block;
+        width: 100%;
+        min-width: 0;
+        text-align: left;
+        color: #edf5ff;
+        padding: 15px;
+        border-radius: 15px;
+        border: 1px solid rgba(137,179,240,.25);
+        background:
+            linear-gradient(
+                145deg,
+                rgba(100,147,215,.14),
+                rgba(8,20,42,.75)
+            );
+        box-shadow:
+            inset 0 1px rgba(255,255,255,.08),
+            0 8px 20px rgba(0,0,0,.16);
+    }
+
+    body .pv-dash-bg .pv-mobile-order-card:focus-visible {
+        outline: 2px solid #80b9ff;
+        outline-offset: 3px;
+    }
+
+    body .pv-dash-bg .pv-mobile-order-header {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding-bottom: 12px;
+        margin-bottom: 10px;
+        border-bottom: 1px solid rgba(160,190,240,.18);
+        font-size: 1rem;
+        overflow-wrap: anywhere;
+    }
+
+    body .pv-dash-bg .pv-mobile-order-amount {
+        color: #a8f3cc;
+        font-size: 1.15rem;
+        font-variant-numeric: tabular-nums;
+    }
+
+    body .pv-dash-bg .pv-mobile-order-field {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 7px 0;
+        font-size: .875rem;
+    }
+
+    body .pv-dash-bg .pv-mobile-order-field > span:first-child {
+        color: #b8c9e1;
+        flex-shrink: 0;
+    }
+
+    body .pv-dash-bg .pv-mobile-order-field > :last-child {
+        min-width: 0;
+        text-align: right;
+        overflow-wrap: anywhere;
+    }
+
+    body .pv-dash-bg .pv-mobile-order-field .badge {
+        white-space: normal;
+        line-height: 1.4;
+    }
+
+    body .pv-dash-bg .pv-mobile-order-dates {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin-top: 10px;
+        padding: 10px;
+        border-radius: 10px;
+        background: rgba(0,0,0,.15);
+    }
+
+    body .pv-dash-bg .pv-mobile-order-dates small,
+    body .pv-dash-bg .pv-mobile-order-dates strong {
+        display: block;
+        overflow-wrap: anywhere;
+    }
+
+    body .pv-dash-bg .pv-mobile-order-dates small {
+        color: #b8c9e1;
+        margin-bottom: 4px;
+    }
+
+    body .pv-dash-bg .pv-mobile-order-description {
+        padding: 12px 0;
+        color: #d5e2f4;
+        font-size: .875rem;
+        overflow-wrap: anywhere;
+        white-space: normal;
+    }
+
+    body .pv-dash-bg .pv-mobile-order-link {
+        color: #9ac9ff;
+        font-size: .875rem;
+        font-weight: 700;
+        border-top: 1px solid rgba(160,190,240,.18);
+        padding-top: 12px;
+    }
+
+    body .pv-dash-bg .pv-quick-actions > button {
+        min-height: 44px;
+    }
+
+    body .pv-dash-bg .pv-glass-card .btn-sm {
+        min-height: 44px;
+    }
+}

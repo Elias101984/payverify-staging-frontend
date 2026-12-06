@@ -1,3 +1,5 @@
+import { PaymentReconciliationService } from './PaymentReconciliationService';
+import { isCheckoutExpired } from './CheckoutExpiryPolicy';
 import crypto from "crypto";
 import { Invoice } from "../models/Invoice";
 import Merchant from "../models/Merchant";
@@ -14,6 +16,12 @@ export class PaymentInitializationService {
         email?: string;
         phone?: string;
     }) {
+        // Validate configuration before reserving financial records.
+        paystack.assertConfigured();
+
+        const currentGatewayEnvironment =
+            paystack.getGatewayEnvironment();
+
         const { invoiceId } = payload;
         const receiptEmail = String(payload.email || '').trim() || null;
         const receiptPhone = String(payload.phone || '').trim() || null;
@@ -60,8 +68,7 @@ export class PaymentInitializationService {
 
         if (
             paymentIntent.status === "expired" ||
-            (paymentIntent.expires_at &&
-                new Date(paymentIntent.expires_at).getTime() <= Date.now())
+            isCheckoutExpired(invoice.issued_at, paymentIntent.expires_at)
         ) {
             throw new Error(
                 "This payment link has expired. Create a new order."
@@ -73,13 +80,20 @@ export class PaymentInitializationService {
         }
 
         // Settlement must be configured before starting or resuming checkout.
-        // Manual merchant approval is not required for payment initialization.
+        // Merchant approval is mandatory for payment initialization.
         const paymentMerchant = await Merchant.findByPk(invoice.merchant_id);
 
         if (!paymentMerchant) {
             throw new Error("Merchant not found");
         }
 
+
+        if (paymentMerchant.status === "suspended") {
+            throw new Error("MERCHANT_SUSPENDED");
+        }
+        if (paymentMerchant.status !== "approved") {
+            throw new Error("MERCHANT_APPROVAL_REQUIRED");
+        }
 
         if (!String(paymentMerchant.paystack_subaccount_code || "").trim()) {
             throw new Error("Merchant settlement subaccount not configured");
@@ -96,9 +110,64 @@ export class PaymentInitializationService {
             }
 
             // Verification errors stop checkout; never assume an unknown attempt failed.
+            const [trackingRows] = await sequelize.query(
+                `SELECT gateway_environment, initialization_status, lease_expires_at
+                 FROM checkout_initializations
+                 WHERE gateway_reference = $1
+                   AND payment_intent_id = $2`,
+                {
+                    bind: [
+                        paymentIntent.gateway_reference,
+                        paymentIntent.id,
+                    ],
+                }
+            );
+
+            const tracking = (
+                trackingRows as Array<{
+                    gateway_environment: string;
+                    initialization_status: string;
+                    lease_expires_at: Date | string | null;
+                }>
+            )[0];
+
+            if (!tracking) {
+                throw new Error("CHECKOUT_RECOVERY_REQUIRED");
+            }
+
+            if (
+                tracking.gateway_environment !==
+                currentGatewayEnvironment
+            ) {
+                throw new Error("CHECKOUT_ENVIRONMENT_MISMATCH");
+            }
+
+            if (tracking.initialization_status === "initializing") {
+                const leaseExpiry = tracking.lease_expires_at
+                    ? new Date(tracking.lease_expires_at).getTime()
+                    : NaN;
+
+                if (!Number.isFinite(leaseExpiry) ||
+                    leaseExpiry > Date.now()) {
+                    throw new Error("CHECKOUT_INITIALIZATION_IN_PROGRESS");
+                }
+
+                // A stale lease permits read-only verification.
+                // It does not authorize another gateway initialization.
+            }
+
             const verified = await paystack.verifyTransaction(
                 paymentIntent.gateway_reference
-            );
+            ).catch((error: unknown) => {
+                if (PaystackService.isTransactionNotFound(error)) {
+                    throw new Error(
+                        "The previous checkout was not found at the payment gateway. " +
+                        "Your invoice is preserved and requires checkout recovery."
+                    );
+                }
+
+                throw error;
+            });
 
             if (
                 !verified.status ||
@@ -106,7 +175,7 @@ export class PaymentInitializationService {
                 verified.data?.currency !== "NGN" ||
                 Number(verified.data?.amount) !== Math.round(amountNaira * 100)
             ) {
-                throw new Error("Unable to confirm the previous payment attempt");
+                throw new Error("CHECKOUT_RECOVERY_REQUIRED");
             }
 
             const previousStatus = String(
@@ -114,22 +183,60 @@ export class PaymentInitializationService {
             ).toLowerCase();
 
             if (previousStatus === "success") {
-                throw new Error(
-                    "Payment already received. Refresh the invoice while confirmation completes."
+                const reconciliation =
+                    new PaymentReconciliationService();
+
+                const result = await reconciliation.reconcileInvoice(
+                    invoice.id,
+                    paymentIntent.gateway_reference
                 );
+
+                if (result.paid) {
+                    throw new Error("CHECKOUT_ALREADY_PAID");
+                }
+
+                throw new Error("CHECKOUT_PAYMENT_PROCESSING");
             }
 
             if (["pending", "processing", "queued"].includes(previousStatus)) {
-                throw new Error(
-                    "Your previous payment is still processing. Please wait and refresh."
-                );
+                throw new Error("CHECKOUT_PAYMENT_PROCESSING");
             }
 
-            if (previousStatus === "ongoing") {
+            // An abandoned checkout is not a successful payment.
+            // Reuse the existing initialized checkout without
+            // creating another financial reservation or reference.
+            const canResumeAbandonedCheckout =
+                previousStatus === "abandoned" &&
+                tracking.initialization_status === "initialized";
+
+            if (
+                previousStatus === "ongoing" ||
+                canResumeAbandonedCheckout
+            ) {
                 if (!paymentIntent.gateway_authorization_url) {
-                    throw new Error("Payment is ongoing. Please complete the existing checkout.");
+                    throw new Error("CHECKOUT_RECOVERY_REQUIRED");
                 }
 
+                const checkoutUrl = new URL(
+                    String(paymentIntent.gateway_authorization_url || "")
+                );
+
+                if (
+                    checkoutUrl.protocol !== "https:" ||
+                    checkoutUrl.hostname !== "checkout.paystack.com" ||
+                    checkoutUrl.username ||
+                    checkoutUrl.password ||
+                    verified.data?.paid_at
+                ) {
+                    throw new Error("CHECKOUT_RECOVERY_REQUIRED");
+                }
+                if (!paymentIntent.gateway_authorization_url) {
+                    throw new Error("CHECKOUT_RECOVERY_REQUIRED");
+                }
+
+                if ((await Merchant.findByPk(invoice.merchant_id))?.status !== 'approved') {
+                    throw new Error('MERCHANT_SUSPENDED');
+                }
                 return {
                     reference: paymentIntent.gateway_reference,
                     authorization_url: paymentIntent.gateway_authorization_url,
@@ -140,14 +247,14 @@ export class PaymentInitializationService {
 
             if (!["failed", "abandoned"].includes(previousStatus)) {
                 throw new Error(
-                    "The previous payment needs review before another attempt can begin."
+                    "CHECKOUT_RECOVERY_REQUIRED"
                 );
             }
 
             // Fail closed until every gateway attempt is tracked durably.
             // Otherwise a late success for an older reference can be lost.
             throw new Error(
-                "Automatic retry is temporarily unavailable. Contact support to verify the previous payment before creating a new order."
+                "CHECKOUT_RECOVERY_REQUIRED"
             );
         }
 
@@ -193,7 +300,7 @@ export class PaymentInitializationService {
         // reference identifies this Paystack attempt; they are deliberately
         // different so an order can safely resume without creating a new order.
         const reference =
-            `PV_${invoice.id}_${crypto.randomBytes(10).toString("hex")}`;
+            `PV-${invoice.id}-${crypto.randomBytes(10).toString("hex")}`;
 
         const frontendUrl =
             String(
@@ -204,9 +311,64 @@ export class PaymentInitializationService {
         const callbackUrl =
             `${frontendUrl}/pay/${encodeURIComponent(invoice.public_token)}`;
 
-        const subaccount =
-            String(merchant.paystack_subaccount_code || "").trim();
+        // Never fall back to a live settlement subaccount in test mode.
+        const configuredGatewayKey =
+            String(process.env.PAYSTACK_SECRET_KEY || "").trim();
 
+        const isTestGateway =
+            configuredGatewayKey.startsWith("sk_test_");
+
+        const isLiveGateway =
+            configuredGatewayKey.startsWith("sk_live_");
+
+        if (!isTestGateway && !isLiveGateway) {
+            throw new Error("Payment gateway is not configured.");
+        }
+
+        let subaccount = "";
+
+        if (isTestGateway) {
+            const testMerchantId =
+                String(process.env.PAYVERIFY_TEST_MERCHANT_ID || "").trim();
+
+            if (
+                !testMerchantId ||
+                String(merchant.id) !== testMerchantId
+            ) {
+                throw new Error(
+                    "Test settlement subaccount is not configured for this merchant."
+                );
+            }
+
+            subaccount = String(
+                process.env.PAYVERIFY_TEST_SUBACCOUNT_CODE || ""
+            ).trim();
+
+            if (!/^ACCT_[A-Za-z0-9]+$/.test(subaccount)) {
+                throw new Error(
+                    "Test settlement subaccount is invalid."
+                );
+            }
+        } else {
+            subaccount = String(
+                merchant.paystack_subaccount_code || ""
+            ).trim();
+        }
+
+
+        // PAYVERIFY_LIVE_SUBACCOUNT_GUARD
+        const livePaystackMode = String(
+            process.env.PAYSTACK_SECRET_KEY || ""
+        ).startsWith("sk_live_");
+
+        if (
+            livePaystackMode &&
+            !/^ACCT_[A-Za-z0-9]+$/.test(subaccount)
+        ) {
+            throw new Error(
+                "Live payment requires a configured Paystack merchant subaccount"
+            );
+        }
 
         const feeBearer = String(
             merchant.paystack_fee_bearer || "subaccount"
@@ -218,7 +380,13 @@ export class PaymentInitializationService {
 
         // Atomic reservation also creates Transaction and Payment records.
         // The gateway call is deliberately outside the DB transaction.
+        const gatewayEnvironment = currentGatewayEnvironment;
+
+        const leaseOwner = crypto.randomUUID();
+
         const reservedCommission = await CheckoutReservationService.reserveCheckout({
+            gatewayEnvironment,
+            leaseOwner,
             invoiceId: invoice.id,
             paymentIntentId: paymentIntent.id,
             reference,
@@ -262,6 +430,21 @@ export class PaymentInitializationService {
                 if (!lockedIntent || lockedIntent.gateway_reference !== reference) {
                     throw new Error("Checkout reference changed during initialization");
                 }
+                await sequelize.query(
+                    `UPDATE checkout_initializations
+                     SET initialization_status = 'initialized',
+                         lease_owner = NULL,
+                         lease_expires_at = NULL,
+                         last_error_code = NULL,
+                         updated_at = NOW()
+                     WHERE gateway_reference = $1
+                       AND lease_owner = $2`,
+                    {
+                        bind: [reference, leaseOwner],
+                        transaction: dbTransaction,
+                    }
+                );
+
                 if (lockedIntent.status === "pending") {
                     await lockedIntent.update({
                         gateway_authorization_url: response.data.authorization_url,
@@ -279,8 +462,29 @@ export class PaymentInitializationService {
                 resumed: false,
             };
         } catch (error) {
-            // Initialization may have reached Paystack even if the request timed out.
-            // Keep reference, records, and processing state for verification.
+            // Never assume a failed HTTP response means no payment exists.
+            // Preserve the financial snapshot and block automatic replay.
+            try {
+                await sequelize.query(
+                    `UPDATE checkout_initializations
+                     SET initialization_status = 'uncertain',
+                         lease_owner = NULL,
+                         lease_expires_at = NULL,
+                         last_error_code = 'INITIALIZATION_UNCERTAIN',
+                         updated_at = NOW()
+                     WHERE gateway_reference = $1
+                       AND lease_owner = $2`,
+                    {
+                        bind: [reference, leaseOwner],
+                    }
+                );
+            } catch {
+                console.error(
+                    "Unable to record uncertain checkout state",
+                    reference
+                );
+            }
+
             throw error;
         }
     }

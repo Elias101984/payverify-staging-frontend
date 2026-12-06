@@ -1,5 +1,3 @@
-
-
 //// src/models/Merchants.ts
 //// -----------------------------------------------------------------------------
 //// What changed & why
@@ -190,7 +188,7 @@ import { User } from './User';
 // Tip: if you have a Banks model, you can import its type to strongly type bankId
 // import Bank from './Bank';
 
-export type MerchantStatus = 'pending' | 'approved' | 'rejected';
+export type MerchantStatus = 'pending' | 'approved' | 'rejected' | 'suspended';
 
 export class Merchant extends Model<
     // Attributes that exist on an instance at runtime
@@ -208,11 +206,13 @@ export class Merchant extends Model<
     declare bankId: number | null; // nullable until assigned; references banks.id
 
     // Core business fields
-    declare cac_number: string;
+    declare cac_number: string | null;
+    declare representative_name: string | null;
+    declare phone: string | null;
     declare tin_number: string | null;
     declare bvn: string | null;
-    declare account_number: string;
-    declare bank_name: string;
+    declare account_number: string | null;
+    declare bank_name: string | null;
 
     // Paystack settlement configuration. Populated after a Live subaccount is
     // created for this merchant in Paystack.
@@ -267,13 +267,15 @@ Merchant.init(
         },
 
         // Business identifiers
-        cac_number: { type: DataTypes.STRING, allowNull: false, unique: true },
+        cac_number: { type: DataTypes.STRING, allowNull: true, unique: true },
+        representative_name: { type: DataTypes.STRING(200), allowNull: true },
+        phone: { type: DataTypes.STRING(16), allowNull: true },
         tin_number: { type: DataTypes.STRING, allowNull: true },
         bvn: { type: DataTypes.STRING, allowNull: true },
 
         // Banking / settlement
-        account_number: { type: DataTypes.STRING, allowNull: false },
-        bank_name: { type: DataTypes.STRING, allowNull: false },
+        account_number: { type: DataTypes.STRING, allowNull: true },
+        bank_name: { type: DataTypes.STRING, allowNull: true },
 
         paystack_subaccount_code: {
             type: DataTypes.STRING(120),
@@ -318,7 +320,7 @@ Merchant.init(
             type: DataTypes.STRING,
             allowNull: false,
             defaultValue: 'pending',
-            validate: { isIn: [['pending', 'approved', 'rejected']] },
+            validate: { isIn: [['pending', 'approved', 'rejected', 'suspended']] },
             comment: 'Approval state for the merchant onboarding workflow',
         },
         createdAt: {

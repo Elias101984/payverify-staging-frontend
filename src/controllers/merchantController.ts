@@ -28,6 +28,9 @@ import jwt from 'jsonwebtoken';
 import QRCode from 'qrcode';
 import { uploadToCloudinary } from '../utils/cloudinaryUploader';
 import { sendQrEmail } from '../services/emailService';
+import { QueryTypes } from 'sequelize';
+import { sequelize } from '../config/db';
+import { operationalStatus } from '../services/MerchantLifecycleService';
 
 // -----------------------------------------------------------------------------
 // GET /api/merchants/:id
@@ -59,7 +62,14 @@ export const getMerchantById = async (req: Request, res: Response) => {
 export const getAllMerchants = async (_req: Request, res: Response) => {
     try {
         const merchants = await Merchant.findAll();
-        return res.status(200).json(merchants);
+        const applications = await sequelize.query<{merchant_id:number;status:string}>(
+            'SELECT merchant_id,status FROM public.merchant_onboarding_applications WHERE gateway_mode=:mode',
+            {type:QueryTypes.SELECT,replacements:{mode:process.env.NODE_ENV==='production'?'live':'test'}});
+        const statuses = new Map(applications.map(application=>[application.merchant_id,application.status]));
+        return res.status(200).json(merchants.map(merchant=>({...merchant.toJSON(),
+            operational_status:operationalStatus(merchant.status,
+                /^ACCT_[A-Za-z0-9]{1,95}$/.test(merchant.paystack_subaccount_code ?? '') && Number(merchant.paystack_subaccount_id)>0,
+                statuses.get(merchant.id))})));
     } catch (error) {
         console.error('Error fetching merchants:', error);
         return res.status(500).json({ message: 'Failed to fetch merchants' });

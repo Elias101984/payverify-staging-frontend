@@ -1,4 +1,6 @@
-﻿import React, { useEffect, useState } from 'react';
+import '../../src/PayVerifyGlass.css';
+import './PurchaseOrdersModal.css';
+import React, { useEffect, useState } from 'react';
 import { Modal, Button, Table, Badge, Form, Spinner } from 'react-bootstrap';
 import { toast } from 'react-toastify';
 import api from '../services/api';
@@ -474,7 +476,7 @@ const PurchaseOrdersModal: React.FC<PurchaseOrdersModalProps> = ({
                 size="xl"
                 centered
                 backdrop="static"
-                className="pv-po-modal"
+                className="pv-po-modal" backdropClassName="pv-po-backdrop"
             >
 
                 <Modal.Header closeButton>

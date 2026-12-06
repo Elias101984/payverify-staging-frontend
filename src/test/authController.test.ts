@@ -8,19 +8,42 @@
  * We now only mock `sequelize.transaction()` where needed.
  */
 
-import { login, register, me } from 'controllers/authController';
-import { User } from 'models/User';
-import { Merchant } from 'models/Merchant';
-import { sequelize } from 'config/db';
+import { login, register, me } from '../controllers/authController';
+import { User } from '../models/User';
+import { Merchant } from '../models/Merchant';
+import { sequelize } from '../config/db';
 import bcrypt from 'bcryptjs';
+import SecureSessionService from '../services/SecureSessionService';
+import { sendMail } from '../services/emailService';
 import jwt from 'jsonwebtoken';
 import { Request, Response } from 'express';
 
 // Mock dependencies
-jest.mock('models/User');
-jest.mock('models/Merchant');
+jest.mock('../models/User');
+jest.mock('../models/Merchant');
 jest.mock('bcryptjs');
 jest.mock('jsonwebtoken');
+jest.mock('../services/SecureSessionService');
+jest.mock('../services/emailService');
+jest.mock('../services/authSecurityService');
+
+const registration = {
+    name: 'Fixture merchant',
+    representative_name: 'Fixture representative',
+    phone: '+2348012345678',
+    email: 'test@example.test',
+    password: 'FixturePassword!123',
+    ageEligibilityConfirmed: true,
+    authorizedRepresentativeConfirmed: true,
+    eligibilityVersion: '1.0'
+};
+
+const dbTransaction = { commit: jest.fn(), rollback: jest.fn() };
+beforeAll(() => {
+    jest.spyOn(sequelize, 'transaction').mockResolvedValue(dbTransaction as never);
+    jest.spyOn(sequelize, 'query').mockResolvedValue([[], {}]);
+});
+afterAll(() => jest.restoreAllMocks());
 
 // Suppress noisy console.error during tests
 beforeAll(() => {
@@ -38,7 +61,7 @@ describe('authController.login', () => {
         statusMock = jest.fn().mockReturnValue({ json: jsonMock });
 
         req = { body: {} };
-        res = { status: statusMock, json: jsonMock };
+        res = { status: statusMock, json: jsonMock, cookie: jest.fn(), setHeader: jest.fn() };
 
         (User.findOne as jest.Mock).mockReset();
         (Merchant.findOne as jest.Mock).mockReset();
@@ -81,7 +104,8 @@ describe('authController.login', () => {
             id: 1,
             email: 'test@example.com',
             role: 'merchant',
-            password_hash: 'hashed'
+            password_hash: 'hashed',
+            email_verified_at: new Date()
         };
 
         const fakeMerchant = {
@@ -94,9 +118,14 @@ describe('authController.login', () => {
         (Merchant.findOne as jest.Mock).mockResolvedValue(fakeMerchant);
         (bcrypt.compare as jest.Mock).mockResolvedValue(true);
         (jwt.sign as jest.Mock).mockReturnValue(fakeToken);
+        jest.mocked(SecureSessionService.create).mockResolvedValue({
+            sessionId: '62a0f67c-81e4-4ce7-92b1-84c28e0b5cc6', userId: 1, authVersion: 0,
+            refreshToken: 'fixture-refresh', expiresAt: new Date()
+        });
 
         await login(req as Request, res as Response);
 
+        expect(res.cookie).toHaveBeenCalled();
         expect(jsonMock).toHaveBeenCalledWith({
             message: 'Login successful',
             token: fakeToken
@@ -125,38 +154,26 @@ describe('authController.register', () => {
         statusMock = jest.fn().mockReturnValue({ json: jsonMock });
 
         req = { body: {} };
-        res = { status: statusMock, json: jsonMock };
+        res = { status: statusMock, json: jsonMock, cookie: jest.fn(), setHeader: jest.fn() };
 
         (User.findOne as jest.Mock).mockReset();
         (User.create as jest.Mock).mockReset();
         (Merchant.create as jest.Mock).mockReset();
-        (sequelize.transaction as jest.Mock).mockReset();
         (bcrypt.hash as jest.Mock).mockReset();
         (jwt.sign as jest.Mock).mockReset();
 
-        //  Only mock sequelize.transaction here
-        (sequelize.transaction as jest.Mock).mockResolvedValue({
-            commit: jest.fn(),
-            rollback: jest.fn()
-        });
+
     });
 
     it('should return 400 if required fields missing', async () => {
         req.body = {};
         await register(req as Request, res as Response);
         expect(statusMock).toHaveBeenCalledWith(400);
-        expect(jsonMock).toHaveBeenCalledWith({ message: 'Missing required fields' });
+        expect(jsonMock).toHaveBeenCalledWith(expect.objectContaining({ code: 'MERCHANT_ELIGIBILITY_REQUIRED' }));
     });
 
     it('should return 409 if user already exists', async () => {
-        req.body = {
-            name: 'Merchant',
-            email: 'test@example.com',
-            password: 'pass',
-            cac_number: 'CAC123',
-            account_number: '123456789',
-            bank_name: 'Bank'
-        };
+        req.body = registration;
         (User.findOne as jest.Mock).mockResolvedValue({});
 
         await register(req as Request, res as Response);
@@ -164,15 +181,8 @@ describe('authController.register', () => {
         expect(jsonMock).toHaveBeenCalledWith({ message: 'User already exists' });
     });
 
-    it('should create user, merchant and return token', async () => {
-        req.body = {
-            name: 'Merchant',
-            email: 'test@example.com',
-            password: 'pass',
-            cac_number: 'CAC123',
-            account_number: '123456789',
-            bank_name: 'Bank'
-        };
+    it('creates a pending merchant and requires email verification', async () => {
+        req.body = registration;
 
         (User.findOne as jest.Mock).mockResolvedValue(null);
         (bcrypt.hash as jest.Mock).mockResolvedValue('hashedPass');
@@ -183,28 +193,23 @@ describe('authController.register', () => {
         });
 
         (Merchant.create as jest.Mock).mockResolvedValue({
-            name: req.body.name
+            id: 2, name: req.body.name
         });
 
         (jwt.sign as jest.Mock).mockReturnValue('jwt-token');
 
         await register(req as Request, res as Response);
 
-        expect(jsonMock).toHaveBeenCalledWith({
-            message: 'User and merchant registered successfully',
-            token: 'jwt-token'
-        });
+        expect(statusMock).toHaveBeenCalledWith(201);
+        expect(jsonMock).toHaveBeenCalledWith(expect.objectContaining({ requiresEmailVerification: true }));
+        expect(jsonMock.mock.calls[0][0]).not.toHaveProperty('token');
+        expect(Merchant.create).toHaveBeenCalledWith(expect.objectContaining({ status: 'pending' }), expect.anything());
+        expect(dbTransaction.commit).toHaveBeenCalled();
+        expect(sendMail).toHaveBeenCalledWith(registration.email, expect.any(String), expect.any(String));
     });
 
     it('should handle server error', async () => {
-        req.body = {
-            name: 'Merchant',
-            email: 'test@example.com',
-            password: 'pass',
-            cac_number: 'CAC123',
-            account_number: '123456789',
-            bank_name: 'Bank'
-        };
+        req.body = registration;
 
         (User.findOne as jest.Mock).mockRejectedValue(new Error('DB error'));
 
@@ -226,7 +231,7 @@ describe('authController.me', () => {
         statusMock = jest.fn().mockReturnValue({ json: jsonMock });
 
         req = {};
-        res = { status: statusMock, json: jsonMock };
+        res = { status: statusMock, json: jsonMock, cookie: jest.fn(), setHeader: jest.fn() };
     });
 
     it('should return 401 if no user in request', () => {

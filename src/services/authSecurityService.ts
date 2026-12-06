@@ -20,22 +20,29 @@ export function constantMatch(a: string, b: string) {
 }
 export async function issueChallenge(userId: number, purpose: string) {
  const code = newCode();
- await sequelize.query('DELETE FROM auth_challenges WHERE user_id = :userId AND purpose = :purpose', {replacements:{userId,purpose}});
- await sequelize.query(`INSERT INTO auth_challenges(user_id,purpose,code_hash,expires_at)
- VALUES(:userId,:purpose,:hash,now() + interval '10 minutes')`,
- {replacements:{userId,purpose,hash:codeHash(userId,purpose,code)}});
+ const hash = codeHash(userId, purpose, code);
+ await sequelize.transaction(async transaction => {
+  const users = await sequelize.query<any>('SELECT id, email_verified_at FROM users WHERE id=:userId FOR UPDATE', { replacements:{userId}, type:QueryTypes.SELECT, transaction });
+  if (!users.length || (purpose === 'verify_email' && users[0].email_verified_at)) throw new Error('Challenge unavailable');
+  const limits = await sequelize.query<any>(`SELECT count(*) FILTER (WHERE created_at > now() - interval '1 hour')::int AS total, count(*) FILTER (WHERE created_at > now() - interval '60 seconds')::int AS recent FROM auth_challenges WHERE user_id=:userId AND purpose=:purpose`, {replacements:{userId,purpose},type:QueryTypes.SELECT,transaction});
+  if (limits[0].total >= 5 || limits[0].recent > 0) throw new Error('Challenge temporarily unavailable');
+  await sequelize.query('UPDATE auth_challenges SET consumed_at=now() WHERE user_id=:userId AND purpose=:purpose AND consumed_at IS NULL', {replacements:{userId,purpose},transaction});
+  await sequelize.query(`INSERT INTO auth_challenges(user_id,purpose,code_hash,expires_at) VALUES(:userId,:purpose,:hash,now() + interval '10 minutes')`, {replacements:{userId,purpose,hash},transaction});
+ });
  return code;
 }
 export async function consumeChallenge(userId: number, purpose: string, code: string) {
  if (!/^\d{6}$/.test(code)) return false;
  return sequelize.transaction(async transaction => {
-  const rows = await sequelize.query<any>(`SELECT * FROM auth_challenges WHERE user_id=:userId AND purpose=:purpose
-  AND consumed_at IS NULL FOR UPDATE`,{replacements:{userId,purpose},type:QueryTypes.SELECT,transaction});
+  const users = await sequelize.query<any>('SELECT id, email_verified_at FROM users WHERE id=:userId FOR UPDATE', {replacements:{userId},type:QueryTypes.SELECT,transaction});
+  if (!users.length || (purpose === 'verify_email' && users[0].email_verified_at)) return false;
+  const rows = await sequelize.query<any>(`SELECT * FROM auth_challenges WHERE user_id=:userId AND purpose=:purpose AND consumed_at IS NULL ORDER BY id DESC FOR UPDATE`,{replacements:{userId,purpose},type:QueryTypes.SELECT,transaction});
   const row = rows[0];
-  if (!row || new Date(row.expires_at).getTime() < Date.now() || row.attempts >= 5) return false;
+  if (rows.length !== 1 || !row || new Date(row.expires_at).getTime() <= Date.now() || row.attempts >= 5) return false;
   await sequelize.query('UPDATE auth_challenges SET attempts=attempts+1 WHERE id=:id',{replacements:{id:row.id},transaction});
   if (!constantMatch(row.code_hash,codeHash(userId,purpose,code))) return false;
   await sequelize.query('UPDATE auth_challenges SET consumed_at=now() WHERE id=:id',{replacements:{id:row.id},transaction});
+  if (purpose === 'verify_email') await sequelize.query('UPDATE users SET email_verified_at=now() WHERE id=:userId',{replacements:{userId},transaction});
   return true;
  });
 }
@@ -193,11 +200,11 @@ export async function alertLogin(
 
                             <p style="margin:24px 0 14px;line-height:1.7;color:#526079;">
                                 <strong style="color:#17243b;">Was this you?</strong>
-                                You’re all set—no action is needed.
+                                Youâ€™re all setâ€”no action is needed.
                             </p>
 
                             <div style="padding:18px;background:#fff6e8;border-left:4px solid #f0ab36;">
-                                <strong>Don’t recognize this sign-in?</strong>
+                                <strong>Donâ€™t recognize this sign-in?</strong>
                                 <p style="margin:8px 0 0;line-height:1.7;color:#66543a;">
                                     Reset your password immediately and contact
                                     our support team.
@@ -242,7 +249,7 @@ export async function alertLogin(
                                 </a>
                             </p>
                             <p style="margin:18px 0 0;font-size:12px;color:#64748b;">
-                                © ${new Date().getFullYear()} PayVerify
+                                Â© ${new Date().getFullYear()} PayVerify
                             </p>
                         </td>
                     </tr>

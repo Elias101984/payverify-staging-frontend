@@ -1,4 +1,4 @@
-﻿// src/middlewares/isAuthenticatedBank.ts
+// src/middlewares/isAuthenticatedBank.ts
 // -----------------------------------------------------------------------------
 // PayVerify Bank Authentication Middleware
 //
@@ -175,7 +175,7 @@ export interface BankAuthenticatedRequest extends Request {
 const JWT_SECRET =
     process.env.AUTH_JWT_SECRET ||
     process.env.JWT_SECRET ||
-    'dev-secret';
+    '';
 
 
 // =============================================================================
@@ -279,8 +279,7 @@ export async function isAuthenticatedBank(
 
         const decoded = jwt.verify(
             token,
-            JWT_SECRET
-        ) as
+            JWT_SECRET, { algorithms: ['HS256'] }) as
             | {
                 role?: string;
                 bankId?: number;

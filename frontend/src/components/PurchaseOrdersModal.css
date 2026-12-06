@@ -1,0 +1,257 @@
+/* PAYVERIFY - Premium glass purchase order modal */
+
+.modal-backdrop.pv-po-backdrop {
+    background: #020713;
+    backdrop-filter: blur(8px);
+}
+
+.modal-backdrop.pv-po-backdrop.show {
+    opacity: .65;
+}
+
+.pv-po-modal {
+    color-scheme: dark;
+}
+
+.pv-po-modal .modal-dialog {
+    max-width: min(1440px, 96vw);
+}
+
+.pv-po-modal .modal-content {
+    color: #edf4ff;
+    background:
+        radial-gradient(
+            ellipse at top right,
+            rgba(62, 126, 255, .19),
+            transparent 55%
+        ),
+        linear-gradient(
+            145deg,
+            rgba(27, 43, 70, .92),
+            rgba(8, 17, 35, .94)
+        ) !important;
+
+    backdrop-filter: blur(24px) saturate(140%);
+    -webkit-backdrop-filter: blur(24px) saturate(140%);
+
+    border: 1px solid rgba(147, 190, 255, .32);
+    border-radius: 22px;
+
+    box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.15),
+        0 30px 90px rgba(0,0,0,.65),
+        0 0 45px rgba(44,110,255,.16);
+
+    overflow: hidden;
+}
+
+.pv-po-modal .modal-header {
+    padding: 22px 26px;
+    border-bottom: 1px solid rgba(160,190,235,.17);
+    background: linear-gradient(
+        180deg,
+        rgba(255,255,255,.09),
+        rgba(255,255,255,.015)
+    );
+}
+
+.pv-po-modal .modal-title {
+    color: #f4f8ff;
+    font-weight: 750;
+    font-size: 1.4rem;
+    letter-spacing: -.025em;
+}
+
+.pv-po-modal .btn-close {
+    filter: invert(1);
+    opacity: .85;
+}
+
+.pv-po-modal .modal-body {
+    padding: 24px;
+    max-height: 70vh;
+    overflow: auto;
+    background: transparent;
+}
+
+.pv-po-modal .modal-footer {
+    padding: 16px 24px;
+    border-top: 1px solid rgba(160,190,235,.17);
+    background: rgba(255,255,255,.025);
+}
+
+/* Glass search and status filters */
+
+.pv-po-modal .form-control,
+.pv-po-modal .form-select {
+    background-color: rgba(6,15,33,.55) !important;
+    color: #edf4ff !important;
+    border: 1px solid rgba(145,181,235,.27);
+    border-radius: 12px;
+    min-height: 42px;
+}
+
+.pv-po-modal .form-control::placeholder {
+    color: #9eb2d0;
+}
+
+.pv-po-modal .form-select option {
+    background: #14233d;
+    color: #edf4ff;
+}
+
+.pv-po-modal .form-control:focus,
+.pv-po-modal .form-select:focus {
+    border-color: #72aaff;
+    box-shadow: 0 0 0 3px rgba(62,130,255,.17);
+}
+
+/* Transparent financial table */
+
+.pv-po-modal .table {
+    --bs-table-bg: transparent;
+    --bs-table-color: #edf4ff;
+    --bs-table-border-color: rgba(145,181,235,.15);
+    --bs-table-striped-bg: rgba(255,255,255,.025);
+    --bs-table-striped-color: #edf4ff;
+    --bs-table-hover-bg: rgba(72,132,255,.09);
+    --bs-table-hover-color: #ffffff;
+
+    color: #edf4ff;
+    background: transparent !important;
+    vertical-align: middle;
+    min-width: 950px;
+}
+
+.pv-po-modal .table thead th {
+    background: rgba(110,153,220,.09) !important;
+    color: #b9cbe7 !important;
+    font-size: .76rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: .035em;
+    padding: 16px 12px;
+    border-bottom: 1px solid rgba(145,181,235,.24);
+}
+
+.pv-po-modal .table tbody td {
+    color: #edf4ff !important;
+    padding: 18px 12px;
+    border-color: rgba(145,181,235,.13);
+}
+
+.pv-po-modal .table tbody tr:hover td {
+    background-color: rgba(72,132,255,.07);
+}
+
+.pv-po-modal .text-muted,
+.pv-po-modal .text-secondary {
+    color: #a7bad6 !important;
+}
+
+/* Status indicators */
+
+.pv-po-modal .badge {
+    padding: 8px 12px;
+    border-radius: 999px;
+    font-weight: 650;
+}
+
+.pv-po-modal .badge.bg-warning {
+    background: rgba(245,183,55,.17) !important;
+    color: #ffda85 !important;
+    border: 1px solid rgba(245,183,55,.3);
+}
+
+.pv-po-modal .badge.bg-success {
+    background: rgba(34,197,94,.16) !important;
+    color: #86efac !important;
+    border: 1px solid rgba(34,197,94,.3);
+}
+
+.pv-po-modal .badge.bg-danger {
+    background: rgba(239,68,68,.15) !important;
+    color: #fca5a5 !important;
+    border: 1px solid rgba(239,68,68,.3);
+}
+
+/* Premium action buttons */
+
+.pv-po-modal .btn {
+    border-radius: 10px;
+    font-weight: 650;
+    transition: box-shadow .18s, background .18s;
+}
+
+.pv-po-modal .btn-primary {
+    background: linear-gradient(135deg,#397ff5,#2455c8);
+    border: 1px solid rgba(143,187,255,.35);
+    color: white;
+    box-shadow: 0 5px 18px rgba(36,100,240,.25);
+}
+
+.pv-po-modal .btn-primary:hover:not(:disabled) {
+    background: linear-gradient(135deg,#5597ff,#3069df);
+    box-shadow: 0 5px 22px rgba(36,100,240,.45);
+}
+
+.pv-po-modal .btn-outline-danger {
+    color: #fda4af;
+    border-color: rgba(251,113,133,.4);
+    background: rgba(190,24,60,.08);
+}
+
+.pv-po-modal .btn-outline-danger:hover:not(:disabled) {
+    color: white;
+    background: #a52543;
+}
+
+.pv-po-modal .btn-outline-primary,
+.pv-po-modal .btn-outline-secondary {
+    color: #c2d8ff;
+    border-color: rgba(145,181,235,.35);
+    background: rgba(255,255,255,.035);
+}
+
+.pv-po-modal .btn:disabled {
+    opacity: .45;
+}
+
+.pv-po-modal .btn:focus-visible {
+    outline: 2px solid #93c5fd;
+    outline-offset: 3px;
+}
+
+/* Responsive layout */
+
+@media (max-width: 768px) {
+    .pv-po-modal .modal-dialog {
+        max-width: calc(100vw - 20px);
+        margin: 10px auto;
+    }
+
+    .pv-po-modal .modal-content {
+        border-radius: 16px;
+    }
+
+    .pv-po-modal .modal-header,
+    .pv-po-modal .modal-body,
+    .pv-po-modal .modal-footer {
+        padding: 16px;
+    }
+
+    .pv-po-modal .modal-body > .d-flex {
+        flex-wrap: wrap;
+    }
+
+    .pv-po-modal .modal-body {
+        max-height: 72vh;
+    }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+    .pv-po-modal .modal-content {
+        background: #14233d !important;
+        backdrop-filter: none;
+    }
+}

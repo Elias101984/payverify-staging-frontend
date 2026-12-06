@@ -1,5 +1,8 @@
+import { QueryTypes } from 'sequelize';
+import { isCheckoutExpired } from './CheckoutExpiryPolicy';
 import { sequelize } from "../config/db";
 import { Invoice } from "../models/Invoice";
+import Merchant from "../models/Merchant";
 import { PaymentIntent } from "../models/PaymentIntent";
 import PurchaseOrder from "../models/PurchaseOrder";
 import Transaction from "../models/Transaction";
@@ -18,6 +21,8 @@ export class CheckoutReservationService {
         amountNaira: number;
         subaccountCode: string;
         feeBearer: string;
+        gatewayEnvironment: "test" | "live";
+        leaseOwner: string;
     }): Promise<ReservedCommission> {
         return sequelize.transaction(async (transaction) => {
             // Maintain the same lock order as payment reconciliation.
@@ -88,6 +93,16 @@ export class CheckoutReservationService {
             ) {
                 throw new Error("Invoice is no longer payable");
             }
+            const merchant = await Merchant.findByPk(invoice.merchant_id,{
+                transaction,lock:transaction.LOCK.SHARE,attributes:['id','status']
+            });
+            if (merchant?.status==='suspended') throw new Error('MERCHANT_SUSPENDED');
+            if (merchant?.status!=='approved') throw new Error('MERCHANT_APPROVAL_REQUIRED');
+
+            // Enforce expiry while invoice and intent are locked.
+            if (isCheckoutExpired(invoice.issued_at, intent.expires_at)) {
+                throw new Error("CHECKOUT_EXPIRED");
+            }
 
             const existingReference =
                 String(intent.gateway_reference || "").trim();
@@ -125,6 +140,25 @@ export class CheckoutReservationService {
                 expectedKobo,
                 transaction
             );
+            const [settlement] = await sequelize.query<{
+                status: string;
+                paystack_subaccount_code: string | null;
+                paystack_fee_bearer: string | null;
+            }>(
+                `SELECT status, paystack_subaccount_code, paystack_fee_bearer
+                 FROM public.merchants WHERE id = :merchantId FOR SHARE`,
+                {
+                    replacements: { merchantId: Number(intent.merchant_id) },
+                    transaction,
+                    type: QueryTypes.SELECT
+                }
+            );
+            if (settlement?.status !== 'approved' ||
+                (params.gatewayEnvironment === 'live' &&
+                    settlement.paystack_subaccount_code?.trim() !== params.subaccountCode) ||
+                (settlement.paystack_fee_bearer || 'subaccount').trim().toLowerCase() !== params.feeBearer) {
+                throw new Error('Merchant settlement changed before checkout reservation.');
+            }
             // Records are committed with the reservation before Paystack is called.
             const internalTransaction = await Transaction.create({
                 amount: params.amountNaira,
@@ -189,6 +223,30 @@ export class CheckoutReservationService {
                 },
                 { transaction }
             );
+            await sequelize.query(
+                `INSERT INTO checkout_initializations (
+                    gateway_reference,
+                    payment_intent_id,
+                    gateway_environment,
+                    initialization_status,
+                    lease_owner,
+                    lease_expires_at,
+                    attempt_count
+                ) VALUES (
+                    $1, $2, $3, 'initializing',
+                    $4, NOW() + INTERVAL '2 minutes', 1
+                )`,
+                {
+                    bind: [
+                        params.reference,
+                        params.paymentIntentId,
+                        params.gatewayEnvironment,
+                        params.leaseOwner,
+                    ],
+                    transaction,
+                }
+            );
+
             return commission;
         });
     }

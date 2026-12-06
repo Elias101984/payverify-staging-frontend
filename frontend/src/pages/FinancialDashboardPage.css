@@ -1,0 +1,176 @@
+.pv-financial-gloss {
+    padding: clamp(20px, 3vw, 40px) !important;
+    min-height: 85vh;
+    color: #eef4ff;
+    border-radius: 24px;
+    background:
+        radial-gradient(ellipse at top left,
+            rgba(59,130,246,.24), transparent 45%),
+        radial-gradient(ellipse at top right,
+            rgba(30,64,175,.22), transparent 45%),
+        linear-gradient(145deg,#111f39,#080f20);
+}
+
+.pv-financial-gloss h2 {
+    color: #ffffff !important;
+    font-weight: 750;
+    font-size: clamp(26px,3vw,36px);
+    letter-spacing: -.8px;
+}
+
+.pv-financial-gloss .text-muted,
+.pv-financial-gloss .text-secondary {
+    color: #aebfda !important;
+}
+
+.pv-financial-gloss .card,
+.pv-approval-workspace .card {
+    color: #edf4ff !important;
+    background:
+        linear-gradient(160deg,
+            rgba(115,151,209,.23),
+            rgba(22,37,64,.92) 65%) !important;
+    border: 1px solid rgba(154,188,241,.23) !important;
+    border-radius: 20px !important;
+    box-shadow:
+        inset 0 1px 0 rgba(255,255,255,.15),
+        0 12px 28px rgba(0,0,0,.22) !important;
+    backdrop-filter: blur(14px);
+}
+
+.pv-financial-gloss .card-body {
+    padding: 24px !important;
+}
+
+.pv-financial-gloss .row .card {
+    min-height: 140px;
+    transition: transform .2s, box-shadow .2s;
+}
+
+.pv-financial-gloss .row .card:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 18px 36px rgba(0,0,0,.30) !important;
+}
+
+.pv-financial-gloss .card h4,
+.pv-financial-gloss .card h3,
+.pv-financial-gloss .card .fs-4 {
+    color: #f1f6ff;
+    font-size: clamp(24px,2.5vw,34px) !important;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+}
+
+.pv-financial-gloss .card small {
+    color: #b9cbe5 !important;
+    font-size: 13px;
+}
+
+.pv-financial-gloss .alert-info {
+    color: #bfd8fa !important;
+    background: rgba(59,130,246,.10) !important;
+    border: 1px solid rgba(96,165,250,.28);
+    border-radius: 14px;
+    line-height: 1.7;
+}
+
+.pv-financial-gloss .table,
+.pv-approval-workspace .table {
+    --bs-table-bg: transparent;
+    --bs-table-color: #e7efff;
+    --bs-table-border-color: rgba(148,163,184,.16);
+    --bs-table-hover-bg: rgba(96,165,250,.10);
+    --bs-table-hover-color: #fff;
+    color: #e7efff !important;
+}
+
+.pv-financial-gloss .table th,
+.pv-approval-workspace .table th {
+    color: #a8bfdf !important;
+    background: rgba(5,12,27,.30) !important;
+    padding: 18px 14px !important;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: .4px;
+}
+
+.pv-financial-gloss .table td,
+.pv-approval-workspace .table td {
+    color: #e7efff;
+    background: transparent;
+    padding: 18px 14px !important;
+    vertical-align: middle;
+    font-size: 13px;
+}
+
+.pv-financial-gloss .text-success {
+    color: #6ee7b7 !important;
+}
+
+.pv-financial-gloss .text-warning {
+    color: #fcd34d !important;
+}
+
+.pv-financial-gloss .btn-outline-secondary {
+    color: #c9dcfa !important;
+    border-color: #647da5;
+    border-radius: 12px;
+}
+
+.pv-financial-gloss .btn-primary,
+.pv-approval-workspace .btn-primary {
+    background: linear-gradient(135deg,#478cff,#2453c8);
+    border: 1px solid #6699ef;
+    border-radius: 12px;
+    box-shadow: 0 5px 18px rgba(37,99,235,.25);
+}
+
+.pv-approval-workspace {
+    margin-top: 28px;
+    padding: 24px;
+    color: #eef4ff;
+    border: 1px solid rgba(154,188,241,.24);
+    border-radius: 22px;
+    background: linear-gradient(145deg,#243b62,#142440);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.12),
+        0 12px 30px rgba(0,0,0,.20);
+}
+
+.pv-approval-workspace h2,
+.pv-approval-workspace h3,
+.pv-approval-workspace h4 {
+    color: #f1f6ff;
+}
+
+.pv-approval-workspace .text-muted {
+    color: #b5c8e4 !important;
+}
+
+.pv-approval-workspace .pv-approval-heading {
+    font-size: 24px;
+    font-weight: 700;
+    margin-bottom: 8px;
+}
+
+.pv-approval-workspace .pv-approval-description {
+    color: #b5c8e4;
+    margin-bottom: 20px;
+}
+
+.pv-approval-workspace .form-control {
+    background: #101d34;
+    color: #eef4ff;
+    border-color: #52698d;
+}
+
+@media(max-width:768px) {
+    .pv-financial-gloss,
+    .pv-approval-workspace {
+        padding: 14px !important;
+        border-radius: 14px;
+    }
+
+    .pv-financial-gloss .card-body {
+        padding: 16px !important;
+    }
+}
