@@ -1,4 +1,7 @@
 import { useState } from 'react';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faEnvelope } from '@fortawesome/free-solid-svg-icons';
+import './VerifyEmailPage.css';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -80,21 +83,21 @@ export default function VerifyEmailPage() {
     }
 
     return (
-        <main
-            className="min-vh-100 d-flex align-items-center justify-content-center p-3"
-            style={{ background: '#0d172b' }}
-        >
-            <div className="card p-4 shadow" style={{ maxWidth: 460, width: '100%' }}>
-                <h1 className="h3">Verify your email</h1>
+        <main className="pv-verify-page">
+            <section className="pv-verify-card" aria-labelledby="pv-verify-title">
+                <div className="pv-verify-icon" aria-hidden="true">
+                    <FontAwesomeIcon icon={faEnvelope} />
+                </div>
+                <h1 id="pv-verify-title">Verify your email</h1>
                 <p>Enter the six-digit code from your verification email.</p>
 
-                <form onSubmit={verify}>
-                    <label htmlFor="verification-email" className="form-label">
+                <form onSubmit={verify} aria-busy={busy}>
+                    <label htmlFor="verification-email">
                         Registered email
                     </label>
                     <input
                         id="verification-email"
-                        className="form-control mb-3"
+                        className="pv-verify-input"
                         type="email"
                         value={email}
                         onChange={event => setEmail(event.target.value)}
@@ -103,12 +106,12 @@ export default function VerifyEmailPage() {
                         required
                     />
 
-                    <label htmlFor="verification-code" className="form-label">
+                    <label htmlFor="verification-code">
                         Verification code
                     </label>
                     <input
                         id="verification-code"
-                        className="form-control mb-3"
+                        className="pv-verify-input pv-verify-code"
                         value={otp}
                         onChange={event =>
                             setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))
@@ -121,19 +124,19 @@ export default function VerifyEmailPage() {
                         required
                     />
 
-                    {error && <div className="alert alert-danger" role="alert">{error}</div>}
-                    {message && <div className="alert alert-info" role="status">{message}</div>}
+                    {error && <div className="pv-verify-feedback pv-verify-error" role="alert">{error}</div>}
+                    {message && <div className="pv-verify-feedback" role="status">{message}</div>}
 
                     <button
-                        className="btn btn-primary w-100 mb-2"
+                        className="pv-verify-submit"
                         disabled={busy || otp.length !== 6}
                     >
-                        {busy ? 'Please wait…' : 'Verify and open dashboard'}
+                        {busy ? 'Please waitâ€¦' : 'Verify email'}
                     </button>
 
                     <button
                         type="button"
-                        className="btn btn-outline-secondary w-100"
+                        className="pv-verify-resend"
                         onClick={resend}
                         disabled={busy || !email.trim()}
                     >
@@ -141,8 +144,8 @@ export default function VerifyEmailPage() {
                     </button>
                 </form>
 
-                <Link className="mt-3" to="/login">Back to login</Link>
-            </div>
+                <Link className="pv-verify-back" to="/login">Back to login</Link>
+            </section>
         </main>
     );
 }
