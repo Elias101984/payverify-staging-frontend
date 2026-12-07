@@ -179,13 +179,15 @@ export const requestPasswordReset = (
 
 export const resetPassword = (
     token: string,
-    password: string
+    password: string,
+    otp: string
 ) =>
     api.post(
         '/auth/reset-password',
         {
             token,
             password,
+            otp,
         }
     );
 

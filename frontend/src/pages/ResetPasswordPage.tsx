@@ -8,6 +8,7 @@ export default function ResetPasswordPage() {
     const [sp] = useSearchParams();
     const presetToken = sp.get('token') || '';
     const [token, setToken] = useState(presetToken);
+    const [otp, setOtp] = useState('');
     const [password, setPassword] = useState('');
     const [confirm, setConfirm] = useState('');
     const [show, setShow] = useState(false);
@@ -27,13 +28,14 @@ export default function ResetPasswordPage() {
     const onSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
         if (!token.trim()) return toast.error('Missing reset token.');
+        if (!/^\d{6}$/.test(otp.trim())) return toast.error('Enter the six-digit code from your reset email.');
         if (password.length < 8) return toast.error('Password must be at least 8 characters.');
         if (password !== confirm) return toast.error('Passwords do not match.');
 
         try {
             setSubmitting(true);
-            await resetPasswordApi(token.trim(), password); // ✅ FIXED
-                        toast.success('Password reset successful. Please log in.');
+            await resetPasswordApi(token.trim(), password, otp.trim());
+            toast.success('Password reset successful. Please log in.');
             navigate('/login', { replace: true });
         } catch (err: any) {
             console.error(err);
@@ -66,6 +68,22 @@ export default function ResetPasswordPage() {
                                         value={token}
                                         onChange={(e) => setToken(e.target.value)}
                                         placeholder="Paste token here if the link didn’t open directly"
+                                        required
+                                    />
+                                </div>
+
+                                <div className="col-12">
+                                    <label htmlFor="reset-otp" className="form-label text-light fw-semibold">Code from your reset email</label>
+                                    <input
+                                        id="reset-otp"
+                                        type="text"
+                                        inputMode="numeric"
+                                        autoComplete="one-time-code"
+                                        pattern="[0-9]{6}"
+                                        maxLength={6}
+                                        className="form-control"
+                                        value={otp}
+                                        onChange={(e) => setOtp(e.target.value)}
                                         required
                                     />
                                 </div>
