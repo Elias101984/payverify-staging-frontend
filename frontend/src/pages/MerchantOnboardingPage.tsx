@@ -333,14 +333,19 @@ export default function MerchantOnboardingPage() {
 
                 {editable && stepNumber === 4 && (
                     <div>
-                        {merchant?.settlementConfigured ? <dl><dt>Registered bank</dt><dd>{settlement?.bank || 'Unavailable'}</dd>
+                        {merchant?.settlementConfigured && <dl><dt>Registered bank</dt><dd>{settlement?.bank || 'Unavailable'}</dd>
                             <dt>Account on file</dt><dd>{settlement?.lastFour ? '••••' + settlement.lastFour : 'Masked details unavailable'}</dd>
-                            <dt>Verification</dt><dd>{settlement?.verification || 'Pending independent review'}</dd></dl>
-                            : settlementReady ? <p>Settlement evidence saved{settlement?.lastFour ? ` for account ending in ${settlement.lastFour}` : ''}.</p>
-                            : <SettlementAccountPanel onActivated={load} onEvidenceSaved={async () => {
+                            <dt>Verification</dt><dd>{settlement?.verification || 'Pending independent review'}</dd></dl>}
+                        {merchant?.settlementConfigured && editRequested && <p>
+                            If this is the business owner's personal account, enter the linked account details and submit evidence of ownership.
+                        </p>}
+                        {((merchant?.settlementConfigured && editRequested) || (!merchant?.settlementConfigured && !settlementReady)) &&
+                            <SettlementAccountPanel onActivated={load} onEvidenceSaved={async () => {
                                 await loadApplication();
                                 navigate(stepPath(5));
                             }} />}
+                        {!merchant?.settlementConfigured && settlementReady &&
+                            <p>Settlement evidence saved{settlement?.lastFour ? ` for account ending in ${settlement.lastFour}` : ''}.</p>}
                     </div>
                 )}
 
