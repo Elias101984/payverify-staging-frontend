@@ -1,13 +1,23 @@
-﻿import { useMemo, useState } from 'react';
+﻿import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import Navbar from '../components/Navbar';
 import { toast } from 'react-toastify';
 import { resetPassword as resetPasswordApi } from '../services/api';
 
 export default function ResetPasswordPage() {
-    const [sp] = useSearchParams();
-    const presetToken = sp.get('token') || '';
-    const [token, setToken] = useState(presetToken);
+    const [sp, setSearchParams] = useSearchParams();
+    const linkToken = sp.get('token') || '';
+    const [token, setToken] = useState(linkToken);
+    const [tokenFromLink, setTokenFromLink] = useState(Boolean(linkToken));
+
+    useEffect(() => {
+        if (!linkToken) return;
+        setToken(linkToken);
+        setTokenFromLink(true);
+        const params = new URLSearchParams(sp);
+        params.delete('token');
+        setSearchParams(params, { replace: true });
+    }, [linkToken, sp, setSearchParams]);
     const [otp, setOtp] = useState('');
     const [password, setPassword] = useState('');
     const [confirm, setConfirm] = useState('');
@@ -59,18 +69,21 @@ export default function ResetPasswordPage() {
                             </p>
 
                             <form onSubmit={onSubmit} className="row g-3">
-                                {/* Token (prefilled from query param) */}
-                                <div className="col-12">
-                                    <label className="form-label text-light fw-semibold">Reset token</label>
-                                    <input
-                                        type="text"
-                                        className="form-control"
-                                        value={token}
-                                        onChange={(e) => setToken(e.target.value)}
-                                        placeholder="Paste token here if the link didn’t open directly"
-                                        required
-                                    />
-                                </div>
+                                {!tokenFromLink && (
+                                    <div className="col-12">
+                                        <label htmlFor="reset-token" className="form-label text-light fw-semibold">Reset token</label>
+                                        <input
+                                            id="reset-token"
+                                            type="password"
+                                            autoComplete="off"
+                                            className="form-control"
+                                            value={token}
+                                            onChange={(e) => setToken(e.target.value)}
+                                            placeholder="Paste the token from your reset link"
+                                            required
+                                        />
+                                    </div>
+                                )}
 
                                 <div className="col-12">
                                     <label htmlFor="reset-otp" className="form-label text-light fw-semibold">Code from your reset email</label>
