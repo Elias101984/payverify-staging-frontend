@@ -1,6 +1,6 @@
-﻿// src/pages/TransactionCreatedPage.tsx
+// src/pages/TransactionCreatedPage.tsx
 // -----------------------------------------------------------------------------
-// Transaction Created (glossy + centered)
+// Transaction details (glossy + centered)
 //
 // What changed (presentation only):
 // - Dark gradient hero background (same as login/bank pages)
@@ -41,24 +41,26 @@ const TransactionCreatedPage = () => {
     const [busy, setBusy] = useState(false);
     const [error, setError] = useState('');
 
-    // Load the transaction by reference (public endpoint)
-    const fetchTx = async () => {
-        const res = await api.get(`/transactions/public/${reference}`);
-        setTx(res.data);
-    };
-
     useEffect(() => {
-        const init = async () => {
-            try {
-                await fetchTx();
-            } catch (err: any) {
-                console.error(err);
+        if (!reference) return;
+        const controller = new AbortController();
+        setLoading(true);
+        setError('');
+        setTx(null);
+
+        void api.get<TxDetail>(`/transactions/by-reference/${encodeURIComponent(reference)}`, {
+            signal: controller.signal,
+        }).then(({ data }) => {
+            if (!controller.signal.aborted) setTx(data);
+        }).catch((err) => {
+            if (!controller.signal.aborted) {
                 setError(err?.response?.data?.message || 'Failed to load transaction');
-            } finally {
-                setLoading(false);
             }
-        };
-        if (reference) init();
+        }).finally(() => {
+            if (!controller.signal.aborted) setLoading(false);
+        });
+
+        return () => controller.abort();
     }, [reference]);
 
     const handleDownloadQR = async () => {
@@ -131,16 +133,13 @@ const TransactionCreatedPage = () => {
                                         <Link to="/transactions">Transactions</Link>
                                     </li>
                                     <li className="breadcrumb-item active" aria-current="page">
-                                        Transaction Created
+                                        Transaction details
                                     </li>
                                 </ol>
                             </nav>
 
                             {/* Title */}
-                            <h1 className="pv-glossy-title mb-1">Transaction Created</h1>
-                            <p className="text-light-50 mb-4">
-                                The transaction and QR code have been generated successfully.
-                            </p>
+                            <h1 className="pv-glossy-title mb-1">Transaction details</h1>
 
                             {loading && (
                                 <div className="text-center text-light-50 py-4">
