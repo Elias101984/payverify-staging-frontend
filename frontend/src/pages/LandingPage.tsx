@@ -15,10 +15,53 @@ import { useNavigate } from 'react-router-dom';
 import heroBg from '../assets/bg.png';
 import payVerifyLogo from '../assets/payverify-logo.png';
 
+type InstallPromptEvent = Event & {
+    prompt: () => Promise<{ outcome: 'accepted' | 'dismissed' }>;
+};
+
 export default function LandingPage() {
     /** Enable programmatic navigation for CTAs. */
     const navigate = useNavigate();
     const [menuOpen, setMenuOpen] = useState(false);
+
+    const [installPrompt, setInstallPrompt] = useState<InstallPromptEvent | null>(null);
+    const [showInstallHelp, setShowInstallHelp] = useState(false);
+    const [installed, setInstalled] = useState(() => window.matchMedia('(display-mode: standalone)').matches);
+
+    useEffect(() => {
+        const prepareInstall = (event: Event) => {
+            event.preventDefault();
+            setInstallPrompt(event as InstallPromptEvent);
+        };
+        const finishInstall = () => {
+            setInstallPrompt(null);
+            setShowInstallHelp(false);
+            setInstalled(true);
+        };
+        window.addEventListener('beforeinstallprompt', prepareInstall);
+        window.addEventListener('appinstalled', finishInstall);
+        return () => {
+            window.removeEventListener('beforeinstallprompt', prepareInstall);
+            window.removeEventListener('appinstalled', finishInstall);
+        };
+    }, []);
+
+    const installApp = async () => {
+        if (!installPrompt) {
+            setShowInstallHelp(value => !value);
+            return;
+        }
+        setInstallPrompt(null);
+        try {
+            const { outcome } = await installPrompt.prompt();
+            if (outcome === 'accepted') {
+                setInstalled(true);
+                setShowInstallHelp(false);
+            }
+        } catch {
+            setShowInstallHelp(true);
+        }
+    };
 
     /** Accessibility: focus the hero region on mount for screen readers. */
     const heroRef = useRef<HTMLDivElement | null>(null);
@@ -131,7 +174,14 @@ export default function LandingPage() {
 
                     <div className="pv-cta-row">
                         <button className="pv-btn pv-btn-dim" onClick={() => scrollToId('solutions')}>Explore Solutions</button>
+                        {!installed && <button type="button" className="pv-btn pv-btn-primary"
+                            aria-expanded={installPrompt ? undefined : showInstallHelp}
+                            onClick={() => void installApp()}>Install PayVerify</button>}
                     </div>
+                    {showInstallHelp && <p className="pv-install-help" role="status">
+                        Open your browser menu and choose Install PayVerify or Install this site as an app.
+                        On iPhone or iPad, use Share → Add to Home Screen in Safari.
+                    </p>}
 
                     {/* Animated, video-like explainer for the complete order-to-settlement flow */}
                     <div className="pv-flow-preview" aria-label="How PayVerify works">
@@ -377,6 +427,7 @@ const StyleBlock = () => (
     font-size: clamp(14px, 1.4vw, 18px);
     margin: 10px 0 20px;
   }
+  .pv-install-help{ max-width:48ch; margin:0 0 16px; color:var(--pv-text-dim); line-height:1.5; }
   .pv-cta-row{ display:flex; gap:10px; flex-wrap:wrap; margin-bottom:18px; }
 
   #why-payverify, #solutions, #idv, #qr, #analytics{ scroll-margin-top:88px; }
