@@ -485,9 +485,12 @@ export default function InvoicePayPage() {
                                 <span className="pv-destination-shield" aria-hidden="true">
                                     <FontAwesomeIcon icon={faShieldAlt} />
                                 </span>
-                                <span>Settlement account <strong aria-label={`Ending in ${payload.verifiedDestination.accountLastFour}`}>
+                                <div className="pv-destination-copy">
+                                    <span>Settlement account <strong aria-label={`Ending in ${payload.verifiedDestination.accountLastFour}`}>
                                     •••• {payload.verifiedDestination.accountLastFour}
-                                </strong></span>
+                                    </strong></span>
+                                    <p>PayVerify verified this settlement account as the correct payment destination for this merchant.</p>
+                                </div>
                             </div>
                         ) : <small>Settlement account verification is unavailable for this invoice.</small>}
                     </div>
@@ -606,10 +609,12 @@ const Styles = () => (
         .pv-verification { display: flex; gap: 13px; margin: 20px 0; padding: 16px; border-radius: 14px; }
         .pv-verified { background: rgba(39, 190, 105, .13); border: 1px solid rgba(85, 220, 143, .28); color: #baf4d2; }
         .pv-unverified { background: rgba(239, 169, 55, .12); border: 1px solid rgba(239, 169, 55, .28); color: #ffe0a8; }
-        .pv-destination { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:12px; }
-        .pv-destination-shield { display:grid; place-items:center; flex:0 0 36px; height:36px; border-radius:12px; color:#a9fbd1; background:#125238; box-shadow:0 0 13px #4ef0a770; animation:pv-destination-glow 1.8s ease-in-out 3; }
+        .pv-destination { display:flex; flex-wrap:wrap; align-items:center; gap:16px; margin-top:14px; }
+        .pv-destination-shield { display:grid; place-items:center; flex:0 0 56px; height:56px; border-radius:16px; font-size:1.75rem; color:#d0ffe2; border:1px solid #6af1a9a6; background:#165b3d; box-shadow:0 0 18px 3px #58f59c85, inset 0 0 12px #58f59c33; animation:pv-destination-glow 1.8s ease-in-out 3; }
+        .pv-destination-copy { flex:1 1 180px; min-width:0; }
+        .pv-verification .pv-destination-copy p { opacity:1; color:#b6e4ca; font-size:.92rem; line-height:1.45; }
         .pv-destination strong { margin-inline-start:4px; font-variant-numeric:tabular-nums; white-space:nowrap; }
-        @keyframes pv-destination-glow { 50% { box-shadow:0 0 21px 3px #4ef0a78c; } }
+        @keyframes pv-destination-glow { 50% { box-shadow:0 0 27px 5px #58f59caa, inset 0 0 12px #58f59c55; } }
         @media (prefers-reduced-motion: reduce) { .pv-destination-shield { animation:none; } }
         .pv-verification p, .pv-verification small { margin: 4px 0 0; color: inherit; opacity: .85; }
         .pv-order-summary { margin-top: 22px; }
