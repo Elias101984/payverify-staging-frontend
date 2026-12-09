@@ -31,23 +31,22 @@
 
     /* Dashboard heading and actions */
 
-    body .pv-dash-bg > .container >
-    .d-flex.justify-content-between.mb-3 {
+    body .pv-dashboard-content,
+    body .pv-dashboard-header > * {
+        min-width: 0;
+    }
+
+    body .pv-dashboard-header {
         flex-direction: column;
         align-items: stretch !important;
         gap: 16px;
     }
 
-    body .pv-dash-bg > .container >
-    .d-flex.justify-content-between.mb-3 >
-    .d-flex {
+    body .pv-dashboard-actions {
         flex-wrap: wrap;
-        width: 100%;
     }
 
-    body .pv-dash-bg > .container >
-    .d-flex.justify-content-between.mb-3 >
-    .d-flex > .btn {
+    body .pv-dashboard-actions > .btn {
         flex: 1 1 140px;
         white-space: normal;
         min-height: 44px;
@@ -592,7 +591,6 @@ body .pv-dash-bg .pv-quick-actions small {
         min-width: 0;
         text-align: left;
         color: #edf5ff;
-        padding: 15px;
         border-radius: 15px;
         border: 1px solid rgba(137,179,240,.25);
         background:
@@ -606,22 +604,55 @@ body .pv-dash-bg .pv-quick-actions small {
             0 8px 20px rgba(0,0,0,.16);
     }
 
-    body .pv-dash-bg .pv-mobile-order-card:focus-visible {
+    body .pv-dash-bg .pv-mobile-order-header:focus-visible {
         outline: 2px solid #80b9ff;
         outline-offset: 3px;
     }
 
     body .pv-dash-bg .pv-mobile-order-header {
         display: flex;
-        justify-content: space-between;
         align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        width: 100%;
+        min-height: 44px;
+        padding: 14px;
+        border: 0;
+        border-radius: inherit;
+        background: transparent;
+        color: inherit;
+        text-align: left;
+    }
+
+    body .pv-dash-bg .pv-mobile-order-summary {
+        display: flex;
         flex-wrap: wrap;
-        gap: 8px;
-        padding-bottom: 12px;
-        margin-bottom: 10px;
-        border-bottom: 1px solid rgba(160,190,240,.18);
-        font-size: 1rem;
+        align-items: center;
+        gap: 6px 12px;
+        min-width: 0;
         overflow-wrap: anywhere;
+    }
+
+    body .pv-dash-bg .pv-mobile-order-summary .badge {
+        white-space: normal;
+    }
+
+    body .pv-dash-bg .pv-mobile-order-chevron {
+        flex: 0 0 9px;
+        height: 9px;
+        border: solid currentColor;
+        border-width: 0 2px 2px 0;
+        transform: rotate(45deg);
+    }
+
+    body .pv-dash-bg .pv-mobile-order-header[aria-expanded="true"] .pv-mobile-order-chevron {
+        transform: rotate(225deg);
+    }
+
+    body .pv-dash-bg .pv-mobile-order-details {
+        margin: 0 14px;
+        padding: 6px 0 12px;
+        border-top: 1px solid rgba(160,190,240,.18);
     }
 
     body .pv-dash-bg .pv-mobile-order-amount {
@@ -685,6 +716,7 @@ body .pv-dash-bg .pv-quick-actions small {
     }
 
     body .pv-dash-bg .pv-mobile-order-link {
+        display: block;
         color: #9ac9ff;
         font-size: .875rem;
         font-weight: 700;

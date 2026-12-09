@@ -146,6 +146,7 @@ const DashboardPage = ({ preview = false }: { preview?: boolean }) => {
     // Purchase Orders state
     const [poStats, setPoStats] = useState<PurchaseOrdersStats | null>(null);
     const [recentPurchaseOrders, setRecentPurchaseOrders] = useState<PurchaseOrder[]>([]);
+    const [expandedOrderId, setExpandedOrderId] = useState<PurchaseOrder['id'] | null>(null);
     const [showPurchaseOrdersModal, setShowPurchaseOrdersModal] = useState(false);
     const [allPurchaseOrders, setAllPurchaseOrders] = useState<PurchaseOrder[]>([]);
 
@@ -834,9 +835,9 @@ const DashboardPage = ({ preview = false }: { preview?: boolean }) => {
                         <Link to="/onboarding/review" className="btn btn-outline-light btn-sm">Back to application</Link>
                         <span>Local dashboard preview · Read-only · Displays empty account metrics</span>
                     </div>}
-                    <fieldset disabled={preview} className="border-0 p-0 m-0">
+                    <fieldset disabled={preview} className="pv-dashboard-content border-0 p-0 m-0">
                     {/* Header */}
-                    <div className="d-flex justify-content-between align-items-center mb-3">
+                    <div className="pv-dashboard-header d-flex justify-content-between align-items-center mb-3">
                         <div>
                             {/* Friendly welcome using robust displayName */}
                             <div className="pv-welcome">
@@ -881,7 +882,7 @@ const DashboardPage = ({ preview = false }: { preview?: boolean }) => {
                             </div>
                         )}
                         </div>
-                        {!preview && <div className="d-flex gap-2">
+                        {!preview && <div className="pv-dashboard-actions d-flex gap-2">
                             <button className="btn btn-outline-light btn-sm" onClick={handleManualRefresh}>
                                 Refresh
                             </button>
@@ -1065,65 +1066,68 @@ const DashboardPage = ({ preview = false }: { preview?: boolean }) => {
 
                                 <div className="pv-mobile-order-list">
                                     {recentPurchaseOrders.map((po) => (
-                                        <button
-                                            key={po.id}
-                                            type="button"
-                                            className="pv-mobile-order-card"
-                                            onClick={() => navigate(`/purchase-orders/${po.id}`)}
-                                        >
-                                            <div className="pv-mobile-order-header">
-                                                <strong>PO-{po.poNumber}</strong>
-                                                <strong className="pv-mobile-order-amount">
-                                                    {fmtMoney(po.amount)}
-                                                </strong>
-                                            </div>
+                                        <div key={po.id} className="pv-mobile-order-card">
+                                            <button
+                                                type="button"
+                                                className="pv-mobile-order-header"
+                                                aria-expanded={expandedOrderId === po.id}
+                                                aria-controls={'dashboard-order-' + po.id}
+                                                onClick={() => setExpandedOrderId(current => current === po.id ? null : po.id)}
+                                            >
+                                                <span className="pv-mobile-order-summary">
+                                                    <strong>PO-{po.poNumber}</strong>
+                                                    <strong className="pv-mobile-order-amount">{fmtMoney(po.amount)}</strong>
+                                                    <span>{getStatusBadge(po.status)}</span>
+                                                </span>
+                                                <span className="pv-mobile-order-chevron" aria-hidden="true" />
+                                            </button>
+                                            <div
+                                                id={'dashboard-order-' + po.id}
+                                                className="pv-mobile-order-details"
+                                                hidden={expandedOrderId !== po.id}
+                                            >
+                                                {isAdmin && (
+                                                    <div className="pv-mobile-order-field">
+                                                        <span>Merchant</span>
+                                                        <strong>{po.merchantName || 'N/A'}</strong>
+                                                    </div>
+                                                )}
 
-                                            {isAdmin && (
                                                 <div className="pv-mobile-order-field">
-                                                    <span>Merchant</span>
-                                                    <strong>{po.merchantName || 'N/A'}</strong>
+                                                    <span>Customer</span>
+                                                    <strong>{getCustomerLabel(po)}</strong>
                                                 </div>
-                                            )}
 
-                                            <div className="pv-mobile-order-field">
-                                                <span>Customer</span>
-                                                <strong>{getCustomerLabel(po)}</strong>
-                                            </div>
-
-                                            <div className="pv-mobile-order-field">
-                                                <span>Order</span>
-                                                {getStatusBadge(po.status)}
-                                            </div>
-
-                                            <div className="pv-mobile-order-field">
-                                                <span>Payment</span>
-                                                {getPaymentStatusBadge(po.paymentStatus)}
-                                            </div>
-
-                                            <div className="pv-mobile-order-field">
-                                                <span>Settlement</span>
-                                                {getSettlementStatusBadge(po)}
-                                            </div>
-
-                                            <div className="pv-mobile-order-dates">
-                                                <div>
-                                                    <small>Created</small>
-                                                    <strong>{formatDate(po.createdAt)}</strong>
+                                                <div className="pv-mobile-order-field">
+                                                    <span>Payment</span>
+                                                    {getPaymentStatusBadge(po.paymentStatus)}
                                                 </div>
-                                                <div>
-                                                    <small>Due date</small>
-                                                    <strong>{formatDate(po.dueDate)}</strong>
+
+                                                <div className="pv-mobile-order-field">
+                                                    <span>Settlement</span>
+                                                    {getSettlementStatusBadge(po)}
                                                 </div>
-                                            </div>
 
-                                            <div className="pv-mobile-order-description">
-                                                {po.description || 'No description'}
-                                            </div>
+                                                <div className="pv-mobile-order-dates">
+                                                    <div>
+                                                        <small>Created</small>
+                                                        <strong>{formatDate(po.createdAt)}</strong>
+                                                    </div>
+                                                    <div>
+                                                        <small>Due date</small>
+                                                        <strong>{formatDate(po.dueDate)}</strong>
+                                                    </div>
+                                                </div>
 
-                                            <div className="pv-mobile-order-link">
-                                                View order details &#8599;
+                                                <div className="pv-mobile-order-description">
+                                                    {po.description || 'No description'}
+                                                </div>
+
+                                                <Link className="pv-mobile-order-link" to={'/purchase-orders/' + po.id}>
+                                                    View order details &#8599;
+                                                </Link>
                                             </div>
-                                        </button>
+                                        </div>
                                     ))}
                                 </div>
                             </div>

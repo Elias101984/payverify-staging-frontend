@@ -1,7 +1,7 @@
 ﻿// src/components/Navbar.tsx
 
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { useAuth } from '../contexts/AuthContext';
 import AdminNotificationCenter from './AdminNotificationCenter';
 
@@ -13,6 +13,8 @@ const Navbar = ({ adminOnly = false }: { adminOnly?:boolean } = {}) => {
     const navigate = useNavigate();
     const location = useLocation(); // 🚀 Get current path for active highlighting
     const [showModal, setShowModal] = useState(false);
+    const [navigationOpen, setNavigationOpen] = useState(false);
+    const navigationId = useId();
 
 
     // 🚪 Logout and redirect
@@ -42,13 +44,15 @@ const Navbar = ({ adminOnly = false }: { adminOnly?:boolean } = {}) => {
                 <button
                     className="navbar-toggler"
                     type="button"
-                    data-bs-toggle="collapse"
-                    data-bs-target="#navbarNav"
+                    onClick={() => setNavigationOpen(open => !open)}
+                    aria-controls={navigationId}
+                    aria-expanded={navigationOpen}
+                    aria-label="Toggle navigation"
                 >
                     <span className="navbar-toggler-icon"></span>
                 </button>
 
-                <div className="collapse navbar-collapse" id="navbarNav">
+                <div className={`collapse navbar-collapse${navigationOpen ? ' show' : ''}`} id={navigationId}>
                     <ul className="navbar-nav me-auto mb-2 mb-lg-0">
                         <li className="nav-item">
                             <Link className={isActive('/dashboard')} to="/dashboard">Dashboard</Link>
