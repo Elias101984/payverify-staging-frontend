@@ -33,9 +33,11 @@ type FinancialData = {
         missingCommissionSnapshots: number;
         missingGatewayFees: number;
         settledTransactions: number;
-        unconfirmedSettlements: number;
+        pendingSettlements: number;
+        unverifiedSettlements: number;
     };
     transactions: FinancialRow[];
+    pagination: { page: number; totalPages: number };
 };
 
 const money = (value: Money | undefined) => {
@@ -57,6 +59,7 @@ const money = (value: Money | undefined) => {
 
 export default function FinancialDashboardPage() {
     const [data, setData] = useState<FinancialData | null>(null);
+    const [page, setPage] = useState(1);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
 
@@ -65,7 +68,7 @@ export default function FinancialDashboardPage() {
         setError('');
 
         try {
-            const response = await api.get('/dashboard/financials');
+            const response = await api.get('/dashboard/financials', { params: { page } });
             setData(response.data);
         } catch {
             setError('Unable to load financial reporting.');
@@ -85,7 +88,7 @@ export default function FinancialDashboardPage() {
 
             refreshing = true;
             try {
-                const response = await api.get('/dashboard/financials');
+                const response = await api.get('/dashboard/financials', { params: { page } });
                 if (active) setData(response.data);
             } catch {
                 // Preserve the last successful financial report.
@@ -98,7 +101,7 @@ export default function FinancialDashboardPage() {
             active = false;
             window.clearInterval(timer);
         };
-    }, []);
+    }, [page]);
 
     const s = data?.summary;
 
@@ -111,7 +114,8 @@ export default function FinancialDashboardPage() {
         ['Recorded Paystack charges', money(s.recordedGatewayFeeKobo)],
         ['Recorded net merchant allocation', money(s.recordedNetMerchantAllocationKobo)],
         ['Confirmed settlements', s.settledTransactions],
-        ['Unconfirmed settlements', s.unconfirmedSettlements]
+        ['Pending settlements', s.pendingSettlements ?? '—'],
+        ['Unverified settlements', s.unverifiedSettlements ?? '—']
     ] : [];
 
     return (
@@ -172,8 +176,7 @@ export default function FinancialDashboardPage() {
                         <div className="card-body">
                             <h5>Paid transactions</h5>
                             <p className="text-muted">
-                                Showing up to 100 recent payments.
-                                Total paid transactions: {s.paidTransactions}.
+                                {s.paidTransactions} paid transactions.
                             </p>
 
                             <div className="table-responsive">
@@ -218,7 +221,7 @@ export default function FinancialDashboardPage() {
     ) : (
         <span className="text-warning fw-semibold">
             {row.settlementStatus === 'unknown'
-                ? 'AWAITING CONFIRMATION'
+                ? 'UNVERIFIED'
                 : row.settlementStatus.replace(/_/g, ' ').toUpperCase()}
         </span>
     )}
@@ -234,6 +237,15 @@ export default function FinancialDashboardPage() {
                                     </p>
                                 )}
                             </div>
+                            {data?.pagination?.totalPages && data.pagination.totalPages > 1 ? (
+                                <nav className="d-flex flex-wrap gap-2 align-items-center mt-3" aria-label="Paid transactions pagination">
+                                    <button className="btn btn-outline-secondary" disabled={data.pagination.page <= 1}
+                                        onClick={() => setPage(data.pagination.page - 1)}>Previous</button>
+                                    <span role="status">Page {data.pagination.page} of {data.pagination.totalPages}</span>
+                                    <button className="btn btn-outline-secondary" disabled={data.pagination.page >= data.pagination.totalPages}
+                                        onClick={() => setPage(data.pagination.page + 1)}>Next</button>
+                                </nav>
+                            ) : null}
                         </div>
                     </div>
                 </>
