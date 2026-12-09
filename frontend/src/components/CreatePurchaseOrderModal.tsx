@@ -41,7 +41,29 @@ interface Props {
     isAdmin?: boolean;
 }
 
+type CatalogItem = { id: number; externalId: string; name: string; unitPrice: string | number; stockQuantity: number | null };
+
+function parseCatalogCsv(csv: string) {
+    const rows = csv.trim().split(/\r?\n/);
+    const header = rows.shift()?.replace(/^\uFEFF/, '').trim();
+    if (header !== 'externalId,name,unitPrice,stockQuantity') {
+        throw new Error('Use the CSV header externalId,name,unitPrice,stockQuantity.');
+    }
+    return rows.filter(row => row.trim()).map((row, index) => {
+        if (!/^(?:"(?:[^"]|"")*"|[^",]*)(?:,(?:"(?:[^"]|"")*"|[^",]*)){3}$/.test(row)) {
+            throw new Error(`Invalid CSV on row ${index + 2}.`);
+        }
+        const [externalId, name, price, stock] = Array.from(
+            row.matchAll(/(?:^|,)(?:"((?:[^"]|"")*)"|([^",]*))/g),
+            match => (match[1]?.replaceAll('""', '"') ?? match[2]).trim()
+        );
+        if (!price) throw new Error(`Price is required on row ${index + 2}.`);
+        return { externalId, name, unitPrice: Number(price), stockQuantity: stock ? Number(stock) : null };
+    });
+}
+
 interface ItemForm {
+    inventoryItemId?: number;
     name: string;
     description: string;
     quantity: string;
@@ -81,6 +103,7 @@ interface CreatePurchaseOrderPayload {
     customerPhone?: string;
     collectPayment: boolean;
     items: {
+        inventoryItemId?: number;
         itemName: string;
         description: string | null;
         quantity: number;
@@ -250,6 +273,7 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
                 items:
                     formData.items.map((item: ItemForm) => ({
 
+                        inventoryItemId: item.inventoryItemId,
                         itemName:
                             item.name,
 
@@ -351,6 +375,52 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
                 items
             });
         };
+
+    const [catalog, setCatalog] = useState<CatalogItem[]>([]);
+    const [catalogSearch, setCatalogSearch] = useState('');
+    const [catalogMessage, setCatalogMessage] = useState('');
+    const [importingCatalog, setImportingCatalog] = useState(false);
+
+    useEffect(() => {
+        if (!open || !token || isAdmin) return;
+        const request = new AbortController();
+        const timer = window.setTimeout(() => void api.get('/inventory', { signal: request.signal, params: { q: catalogSearch } }).then(({ data }) => {
+            if (!request.signal.aborted) setCatalog(data.items);
+        }).catch(() => {
+            if (!request.signal.aborted) setCatalog([]);
+        }), 200);
+        return () => { window.clearTimeout(timer); request.abort(); };
+    }, [open, token, isAdmin, isOnline, catalogSearch]);
+
+    const importCatalog = async (file: File) => {
+        setImportingCatalog(true);
+        setCatalogMessage('');
+        try {
+            if (file.size > 256 * 1024) throw new Error('Use a CSV file smaller than 256 KB.');
+            const items = parseCatalogCsv(await file.text());
+            const { data } = await api.post('/inventory/import', { items });
+            const listing = await api.get('/inventory', { params: { q: catalogSearch } });
+            setCatalog(listing.data.items);
+            setCatalogMessage(`Imported ${data.imported} catalog items.`);
+        } catch (error: any) {
+            setCatalogMessage(error?.response?.data?.message || error?.message || 'Catalog import failed.');
+        } finally {
+            setImportingCatalog(false);
+        }
+    };
+
+    const selectCatalogItem = (index: number, value: string) => {
+        const product = catalog.find(item => item.id === Number(value));
+        setFormData(previous => ({
+            ...previous,
+            items: previous.items.map((item, i) => i !== index ? item : {
+                ...item,
+                inventoryItemId: product?.id,
+                name: product?.name ?? item.name,
+                unitPrice: product ? String(product.unitPrice) : item.unitPrice,
+            }),
+        }));
+    };
 
     const handleAddItem = () => {
 
@@ -521,14 +591,42 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
 
                         <hr className="border-secondary" />
 
+                        {!isAdmin && <details className="mb-3">
+                            <summary>Import inventory catalog</summary>
+                            <p className="mt-2 mb-2">Use a CSV with the header <code>externalId,name,unitPrice,stockQuantity</code>. Imported stock is a snapshot.</p>
+                            <Form.Control type="file" accept=".csv,text/csv" aria-label="Inventory catalog CSV"
+                                disabled={!isOnline || importingCatalog}
+                                onChange={event => {
+                                    const input = event.currentTarget as HTMLInputElement;
+                                    const file = input.files?.[0];
+                                    input.value = '';
+                                    if (file) void importCatalog(file);
+                                }} />
+                            {catalogMessage && <p className="mt-2" role="status">{catalogMessage}</p>}
+                            <Form.Control className="mt-2" aria-label="Search inventory catalog" placeholder="Search catalog by name or SKU"
+                                value={catalogSearch} onChange={event => setCatalogSearch(event.target.value)} />
+                        </details>}
+
                         {formData.items.map((item: ItemForm, index: number) => (
 
                             <Row key={index} className="mb-2">
+                                {!isAdmin && (catalog.length > 0 || item.inventoryItemId) && <Col xs={12} className="mb-2">
+                                    <Form.Select aria-label={`Catalog item for line ${index + 1}`}
+                                        value={item.inventoryItemId ?? ''} onChange={event => selectCatalogItem(index, event.target.value)}>
+                                        <option value="">Enter an item manually</option>
+                                        {item.inventoryItemId && !catalog.some(product => product.id === item.inventoryItemId) &&
+                                            <option value={item.inventoryItemId}>{item.name} (linked)</option>}
+                                        {catalog.map(product => <option key={product.id} value={product.id}>
+                                            {product.name} · {product.externalId}{product.stockQuantity == null ? '' : ` · Imported stock: ${product.stockQuantity}`}
+                                        </option>)}
+                                    </Form.Select>
+                                </Col>}
 
                                 <Col>
                                     <Form.Control
                                         className="pv-input"
                                         placeholder="Item Name"
+                                        readOnly={!!item.inventoryItemId}
                                         value={item.name}
                                         onChange={e =>
                                             handleItemChange(
@@ -559,6 +657,7 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
                                     <Form.Control
                                         className="pv-input"
                                         placeholder="Unit Price"
+                                        readOnly={!!item.inventoryItemId}
                                         value={item.unitPrice}
                                         onChange={e =>
                                             handleItemChange(

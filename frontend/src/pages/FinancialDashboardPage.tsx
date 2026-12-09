@@ -64,6 +64,7 @@ export default function FinancialDashboardPage() {
     const [error, setError] = useState('');
     const [checkingId, setCheckingId] = useState<string | null>(null);
     const [checkMessage, setCheckMessage] = useState('');
+    const [checkedId, setCheckedId] = useState<string | null>(null);
 
     const load = async () => {
         setLoading(true);
@@ -81,6 +82,7 @@ export default function FinancialDashboardPage() {
 
     const checkPaystack = async (id: string) => {
         setCheckingId(id);
+        setCheckedId(id);
         setCheckMessage('');
         try {
             const { data: result } = await api.post<{ settlementStatus: string }>(
@@ -88,7 +90,7 @@ export default function FinancialDashboardPage() {
             );
             const status = result.settlementStatus.replaceAll('_', ' ');
             setCheckMessage(['unknown', 'not configured'].includes(status)
-                ? 'Payment verified. Paystack settlement is still unverified.'
+                ? 'Payment checked. PayVerify has no confirmed payout batch for this charge.'
                 : `Paystack settlement status: ${status}.`);
             await load();
         } catch {
@@ -196,7 +198,7 @@ export default function FinancialDashboardPage() {
                     <div className="card shadow-sm">
                         <div className="card-body">
                             <h5>Paid transactions</h5>
-                            {checkMessage && <p role="status">{checkMessage}</p>}
+
                             <p className="text-muted">
                                 {s.paidTransactions} paid transactions.
                             </p>
@@ -255,6 +257,7 @@ export default function FinancialDashboardPage() {
                                                         onClick={() => void checkPaystack(row.id)}>
                                                         {checkingId === row.id ? 'Checking…' : 'Check Paystack'}
                                                     </button>
+                                                    {checkedId === row.id && checkMessage && <small className="d-block mt-2" role="status">{checkMessage}</small>}
                                                 </td>
                                             </tr>
                                         ))}
