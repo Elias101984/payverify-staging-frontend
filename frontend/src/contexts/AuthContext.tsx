@@ -108,6 +108,26 @@ const sessionMatches = (
     payload.role === user.role
 );
 
+const IDLE_TIMEOUT_MS = 15 * 60 * 1000;
+const ACTIVITY_KEY = 'pv:last-activity';
+const activityEvents = ['pointerdown', 'keydown', 'wheel', 'touchstart'] as const;
+
+function lastActivity(): number {
+    try {
+        return Number(localStorage.getItem(ACTIVITY_KEY)) || 0;
+    } catch {
+        return 0;
+    }
+}
+
+function recordActivity(timestamp: number) {
+    try {
+        localStorage.setItem(ACTIVITY_KEY, String(timestamp));
+    } catch {
+        // The open tab can still enforce inactivity in memory.
+    }
+}
+
 const AuthContext =
     createContext<
         AuthContextProps | undefined
@@ -171,7 +191,12 @@ export const AuthProvider:
             window.addEventListener('pv:session-ended', clearSession);
             localStorage.removeItem('token');
             localStorage.removeItem('user');
-            refreshAccess().catch(clearSession).finally(() => setRestoring(false));
+            const activity = lastActivity();
+            if (activity && Date.now() - activity >= IDLE_TIMEOUT_MS) {
+                setRestoring(false);
+            } else {
+                refreshAccess().catch(clearSession).finally(() => setRestoring(false));
+            }
             return () => {
                 window.removeEventListener('pv:session', update);
                 window.removeEventListener('pv:session-ended', clearSession);
@@ -181,6 +206,40 @@ export const AuthProvider:
         // ---------------------------------------------------------------------
         // Save session
         // ---------------------------------------------------------------------
+
+        const signedIn = Boolean(user);
+        useEffect(() => {
+            if (!signedIn) return;
+            let latest = lastActivity() || Date.now();
+            let expiring = false;
+            recordActivity(latest);
+
+            const checkIdle = () => {
+                latest = Math.max(latest, lastActivity());
+                if (expiring || Date.now() - latest < IDLE_TIMEOUT_MS) return;
+                expiring = true;
+                void api.post('/auth/logout').catch(() => undefined).finally(clearSession);
+            };
+
+            const onActivity = () => {
+                checkIdle();
+                if (!expiring) {
+                    latest = Date.now();
+                    recordActivity(latest);
+                }
+            };
+
+            const timer = window.setInterval(checkIdle, 1000);
+            for (const event of activityEvents) window.addEventListener(event, onActivity, { passive: true });
+            window.addEventListener('focus', checkIdle);
+            document.addEventListener('visibilitychange', checkIdle);
+            return () => {
+                window.clearInterval(timer);
+                for (const event of activityEvents) window.removeEventListener(event, onActivity);
+                window.removeEventListener('focus', checkIdle);
+                document.removeEventListener('visibilitychange', checkIdle);
+            };
+        }, [signedIn, clearSession]);
 
         const setSession = (
             newToken: string,
@@ -217,6 +276,7 @@ export const AuthProvider:
                 return;
             }
 
+            recordActivity(Date.now());
             setAccessToken(newToken);
             setToken(newToken);
             setUser(newUser);

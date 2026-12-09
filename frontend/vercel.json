@@ -1,6 +1,11 @@
 {
   "rewrites": [
     {
+      "source": "/api/auth/:path*",
+      "has": [{ "type": "host", "value": "payverify-staging-frontend.vercel.app" }],
+      "destination": "https://payverify-staging.onrender.com/api/auth/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

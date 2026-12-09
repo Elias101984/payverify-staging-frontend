@@ -5,9 +5,7 @@ import './VerifyEmailPage.css';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 
-const API_BASE = import.meta.env.DEV
-    ? 'http://localhost:5000/api'
-    : String(import.meta.env.VITE_API_BASE_URL || '').replace(/\/+$/, '');
+import { AUTH_API_BASE_URL as API_BASE } from '../services/api';
 
 export default function VerifyEmailPage() {
     const [params] = useSearchParams();

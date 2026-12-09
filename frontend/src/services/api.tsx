@@ -19,6 +19,10 @@ const API_BASE_URL =
     import.meta.env.VITE_API_BASE_URL ||
     'http://localhost:5000/api';
 
+export const AUTH_API_BASE_URL = import.meta.env.PROD && window.location.hostname === 'payverify-staging-frontend.vercel.app'
+    ? '/api'
+    : API_BASE_URL;
+
 console.log('PayVerify API base URL:', API_BASE_URL);
 
 export const api = axios.create({
@@ -42,7 +46,7 @@ let accessToken: string | null = null;
 let refreshFlight: Promise<any> | null = null;
 export const getAccessToken = () => accessToken;
 export const setAccessToken = (token: string | null) => { accessToken = token; };
-const authTransport = axios.create({ baseURL: API_BASE_URL, withCredentials: true, timeout: 15000 });
+const authTransport = axios.create({ baseURL: AUTH_API_BASE_URL, withCredentials: true, timeout: 15000 });
 export const refreshAccess = () => {
     if (!refreshFlight) {
         const run = async () => {
@@ -57,6 +61,7 @@ export const refreshAccess = () => {
 };
 api.interceptors.request.use(async (config) => {
     const path = config.url || '';
+    if (path.startsWith('/auth/')) config.baseURL = AUTH_API_BASE_URL;
     if (/^\/bank(?:\/|$)/.test(path) || /^\/auth\/(login|register|verify-email|forgot-password|reset-password|resend-email-otp)$/.test(path)) return config;
     if (accessToken) {
         const payload = JSON.parse(atob(accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));

@@ -72,6 +72,36 @@ const indicator = (verified: boolean, yes: string, no: string) =>
     <span className={'pv-review-status '+(verified ? 'verified' : 'pending')}>{verified ? yes : no}</span>;
 const dateTime = (value: unknown) => value ? new Date(String(value)).toLocaleString() : 'Unavailable';
 
+const HISTORY_PAGE_SIZE = 5;
+
+function ApplicationHistory({ submittedAt, entries }: { submittedAt: unknown; entries: Detail['history'] }) {
+    const [page, setPage] = useState(1);
+    const pageCount = Math.max(1, Math.ceil(entries.length / HISTORY_PAGE_SIZE));
+    const currentPage = Math.min(page, pageCount);
+    const start = (currentPage - 1) * HISTORY_PAGE_SIZE;
+    const visibleEntries = entries.slice(start, start + HISTORY_PAGE_SIZE);
+
+    return <section className="pv-review-card">
+        <h2>Application history</h2>
+        <p>Submitted {dateTime(submittedAt)}</p>
+        {visibleEntries.length ? <ul className="mb-0">
+            {visibleEntries.map((entry, index) => <li key={start + index}>
+                {dateTime(entry.recorded_at)} · <ReviewStatus status={String(entry.status)} />
+                {entry.reviewer_id ? ' · Administrator ' + entry.reviewer_id : ''}
+                {entry.reason ? ' · ' + entry.reason : ''}
+                {entry.merchant_response ? ' · Merchant response: ' + entry.merchant_response : ''}
+            </li>)}
+        </ul> : <p>No additional history was recorded for this application.</p>}
+        {pageCount > 1 && <nav className="d-flex flex-wrap align-items-center gap-2 mt-3" aria-label="Application history pagination">
+            <button type="button" className="btn btn-sm btn-outline-secondary" disabled={currentPage === 1}
+                onClick={() => setPage(currentPage - 1)}>Previous</button>
+            <span role="status">Page {currentPage} of {pageCount}</span>
+            <button type="button" className="btn btn-sm btn-outline-secondary" disabled={currentPage === pageCount}
+                onClick={() => setPage(currentPage + 1)}>Next</button>
+        </nav>}
+    </section>;
+}
+
 export function ApplicationDetails() {
     const { id } = useParams();
     const { user } = useAuth();
@@ -146,14 +176,7 @@ export function ApplicationDetails() {
                 <p>{a.linked === true ? 'Existing settlement linkage on file.' : 'No existing settlement linkage on file.'}</p>
                 <p>{a.linked === true && !a.request_id ? 'Independent review is required to use the existing account for approval.' : 'Settlement review determines the next activation step.'}</p>
             </section>
-            <section className="pv-review-card"><h2>Application history</h2>
-                <p>Submitted {dateTime(a.submitted_at)}</p>
-                {detail.history.length ? <ul className="mb-0">{detail.history.map((entry,i)=><li key={i}>
-                    {dateTime(entry.recorded_at)} · <ReviewStatus status={String(entry.status)} />
-                    {entry.reviewer_id ? ' · Administrator '+entry.reviewer_id : ''} {entry.reason ? ' · '+entry.reason : ''}
-                    {entry.merchant_response ? ' · Merchant response: '+entry.merchant_response : ''}
-                </li>)}</ul> : <p>No additional history was recorded for this application.</p>}
-            </section>
+            <ApplicationHistory key={String(a.id)} submittedAt={a.submitted_at} entries={detail.history} />
             <section className="pv-review-card"><h2>Administrator review findings</h2>{fields([
                 ['Review reason',a.review_reason],['Internal note',a.internal_review_note],['Merchant response',a.merchant_response]
             ])}
