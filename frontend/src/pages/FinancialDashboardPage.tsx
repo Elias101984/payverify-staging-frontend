@@ -62,6 +62,8 @@ export default function FinancialDashboardPage() {
     const [page, setPage] = useState(1);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState('');
+    const [checkingId, setCheckingId] = useState<string | null>(null);
+    const [checkMessage, setCheckMessage] = useState('');
 
     const load = async () => {
         setLoading(true);
@@ -74,6 +76,25 @@ export default function FinancialDashboardPage() {
             setError('Unable to load financial reporting.');
         } finally {
             setLoading(false);
+        }
+    };
+
+    const checkPaystack = async (id: string) => {
+        setCheckingId(id);
+        setCheckMessage('');
+        try {
+            const { data: result } = await api.post<{ settlementStatus: string }>(
+                `/dashboard/financials/${encodeURIComponent(id)}/reconcile`, {}, { timeout: 120000 }
+            );
+            const status = result.settlementStatus.replaceAll('_', ' ');
+            setCheckMessage(['unknown', 'not configured'].includes(status)
+                ? 'Payment verified. Paystack settlement is still unverified.'
+                : `Paystack settlement status: ${status}.`);
+            await load();
+        } catch {
+            setCheckMessage('Paystack check could not be completed. Refresh to see any records saved before the error.');
+        } finally {
+            setCheckingId(null);
         }
     };
 
@@ -175,6 +196,7 @@ export default function FinancialDashboardPage() {
                     <div className="card shadow-sm">
                         <div className="card-body">
                             <h5>Paid transactions</h5>
+                            {checkMessage && <p role="status">{checkMessage}</p>}
                             <p className="text-muted">
                                 {s.paidTransactions} paid transactions.
                             </p>
@@ -193,6 +215,7 @@ export default function FinancialDashboardPage() {
                                             <th>Net merchant allocation</th>
                                             <th>Recorded settlement</th>
                                             <th>Settlement status</th>
+                                            <th>Paystack</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -220,12 +243,19 @@ export default function FinancialDashboardPage() {
         </span>
     ) : (
         <span className="text-warning fw-semibold">
-            {row.settlementStatus === 'unknown'
+            {['unknown', 'not_configured'].includes(row.settlementStatus.toLowerCase())
                 ? 'UNVERIFIED'
                 : row.settlementStatus.replace(/_/g, ' ').toUpperCase()}
         </span>
     )}
 </td>
+                                                <td>
+                                                    <button type="button" className="btn btn-sm btn-outline-secondary"
+                                                        disabled={!!checkingId || !row.reference}
+                                                        onClick={() => void checkPaystack(row.id)}>
+                                                        {checkingId === row.id ? 'Checking…' : 'Check Paystack'}
+                                                    </button>
+                                                </td>
                                             </tr>
                                         ))}
                                     </tbody>
