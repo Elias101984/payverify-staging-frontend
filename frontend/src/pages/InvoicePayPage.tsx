@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faShieldAlt } from "@fortawesome/free-solid-svg-icons";
 import { Badge, Button, Form, Spinner } from "react-bootstrap";
 import { useParams } from "react-router-dom";
 import { toast } from "react-toastify";
@@ -47,6 +49,7 @@ type PublicInvoicePayload = {
     merchant?: {
         name: string | null;
     };
+    verifiedDestination?: { accountLastFour: string } | null;
     verification: {
         available: boolean;
         verified: boolean;
@@ -466,25 +469,27 @@ export default function InvoicePayPage() {
                 </div>
 
                 <div className={
-                    payload.verification.verified
+                    payload.verifiedDestination
                         ? "pv-verification pv-verified"
                         : "pv-verification pv-unverified"
                 }>
-                    <div className="pv-verification-icon">
-                        {payload.verification.verified ? "✓" : "!"}
-                    </div>
                     <div>
-                        <strong>
-                            {payload.verification.verified
+                        <strong>{payload.verifiedDestination
+                            ? "Verified payment destination"
+                            : payload.verification.verified
                                 ? "Merchant registered with PayVerify"
-                                : "Merchant registration not confirmed"}
-                        </strong>
-                        <p>
-    {payload.merchant?.name || payload.verification.merchantName || "Merchant"}
-</p>
-<small>
-    Registration confirmation does not verify bank account ownership or financial trustworthiness.
-</small>
+                                : "Merchant registration not confirmed"}</strong>
+                        <p>{payload.merchant?.name || payload.verification.merchantName || "Merchant"}</p>
+                        {payload.verifiedDestination ? (
+                            <div className="pv-destination">
+                                <span className="pv-destination-shield" aria-hidden="true">
+                                    <FontAwesomeIcon icon={faShieldAlt} />
+                                </span>
+                                <span>Settlement account <strong aria-label={`Ending in ${payload.verifiedDestination.accountLastFour}`}>
+                                    •••• {payload.verifiedDestination.accountLastFour}
+                                </strong></span>
+                            </div>
+                        ) : <small>Settlement account verification is unavailable for this invoice.</small>}
                     </div>
                 </div>
 
@@ -601,7 +606,11 @@ const Styles = () => (
         .pv-verification { display: flex; gap: 13px; margin: 20px 0; padding: 16px; border-radius: 14px; }
         .pv-verified { background: rgba(39, 190, 105, .13); border: 1px solid rgba(85, 220, 143, .28); color: #baf4d2; }
         .pv-unverified { background: rgba(239, 169, 55, .12); border: 1px solid rgba(239, 169, 55, .28); color: #ffe0a8; }
-        .pv-verification-icon { flex: 0 0 30px; height: 30px; display: grid; place-items: center; border-radius: 50%; background: rgba(255,255,255,.10); font-weight: 800; }
+        .pv-destination { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:12px; }
+        .pv-destination-shield { display:grid; place-items:center; flex:0 0 36px; height:36px; border-radius:12px; color:#a9fbd1; background:#125238; box-shadow:0 0 13px #4ef0a770; animation:pv-destination-glow 1.8s ease-in-out 3; }
+        .pv-destination strong { margin-inline-start:4px; font-variant-numeric:tabular-nums; white-space:nowrap; }
+        @keyframes pv-destination-glow { 50% { box-shadow:0 0 21px 3px #4ef0a78c; } }
+        @media (prefers-reduced-motion: reduce) { .pv-destination-shield { animation:none; } }
         .pv-verification p, .pv-verification small { margin: 4px 0 0; color: inherit; opacity: .85; }
         .pv-order-summary { margin-top: 22px; }
         .pv-order-summary h2 { font-size: 1rem; color: #a9bdb1; margin-bottom: 10px; }
