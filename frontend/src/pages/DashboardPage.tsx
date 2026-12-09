@@ -551,7 +551,7 @@ const DashboardPage = ({ preview = false }: { preview?: boolean }) => {
             return <span className="text-light opacity-50">—</span>;
         }
 
-        const status = (po.settlementStatus || 'pending').toLowerCase();
+        const status = (po.settlementStatus || 'unknown').toLowerCase();
         const title = [
             po.settlementId ? `Settlement #${po.settlementId}` : '',
             po.settlementDate ? `Settled ${formatDate(po.settlementDate)}` : '',
@@ -565,10 +565,10 @@ const DashboardPage = ({ preview = false }: { preview?: boolean }) => {
                 return <Badge bg="info" title={title}>Processing</Badge>;
             case 'failed':
                 return <Badge bg="danger" title={title}>Failed</Badge>;
-            case 'not_configured':
-                return <Badge bg="warning" text="dark">Setup required</Badge>;
+            case 'pending':
+                return <Badge bg="warning" text="dark" title={title}>Pending</Badge>;
             default:
-                return <Badge bg="warning" text="dark">Awaiting settlement</Badge>;
+                return <Badge bg="secondary" title="Paystack settlement has not been verified">Unverified</Badge>;
         }
     };
 

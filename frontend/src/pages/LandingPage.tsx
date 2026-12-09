@@ -1,4 +1,4 @@
-﻿// src/pages/LandingPage.tsx
+// src/pages/LandingPage.tsx
 // -----------------------------------------------------------------------------
 // Changes & Why
 // - Import bg image from src/assets to ensure cache-busted, reliable path.
@@ -8,7 +8,7 @@
 // - Present a compact, animated explanation of the payment flow in the hero.
 // -----------------------------------------------------------------------------
 
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 /** Import the hero background from src/assets (../ from /pages). */
@@ -18,6 +18,7 @@ import payVerifyLogo from '../assets/payverify-logo.png';
 export default function LandingPage() {
     /** Enable programmatic navigation for CTAs. */
     const navigate = useNavigate();
+    const [menuOpen, setMenuOpen] = useState(false);
 
     /** Accessibility: focus the hero region on mount for screen readers. */
     const heroRef = useRef<HTMLDivElement | null>(null);
@@ -25,7 +26,9 @@ export default function LandingPage() {
 
     /** Smooth-scroll helper for in-page anchors. */
     const scrollToId = (id: string) => {
-        document.getElementById(id)?.scrollIntoView({ behavior: 'smooth' });
+        setMenuOpen(false);
+        const behavior = window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth';
+        document.getElementById(id)?.scrollIntoView({ behavior });
     };
 
     return (
@@ -40,12 +43,22 @@ export default function LandingPage() {
                     </div>
 
                     {/* Simple, accessible nav */}
-                    <nav className="pv-nav" aria-label="Primary">
-                        <button className="pv-link" onClick={() => scrollToId('why-payverify')}>Why PayVerify?</button>
-                        <button className="pv-link" onClick={() => scrollToId('solutions')}>Solutions</button>
-                        <button className="pv-link" onClick={() => scrollToId('idv')}>IDV</button>
-                        <button className="pv-link" onClick={() => scrollToId('qr')}>QR Payments</button>
-                        <button className="pv-link" onClick={() => scrollToId('analytics')}>Analytics</button>
+                    <nav className="pv-nav" aria-label="Primary" onKeyDown={(event) => {
+                        if (event.key === 'Escape' && menuOpen) {
+                            setMenuOpen(false);
+                            document.getElementById('pv-mobile-menu-toggle')?.focus();
+                        }
+                    }}>
+                        <button type="button" className="pv-btn pv-menu-toggle" id="pv-mobile-menu-toggle"
+                            aria-controls="pv-landing-links" aria-expanded={menuOpen}
+                            onClick={() => setMenuOpen(open => !open)}>Menu</button>
+                        <div id="pv-landing-links" className="pv-nav-links" data-open={menuOpen}>
+                            <button className="pv-link" onClick={() => scrollToId('why-payverify')}>Why PayVerify?</button>
+                            <button className="pv-link" onClick={() => scrollToId('solutions')}>Solutions</button>
+                            <button className="pv-link" onClick={() => scrollToId('idv')}>IDV</button>
+                            <button className="pv-link" onClick={() => scrollToId('qr')}>QR Payments</button>
+                            <button className="pv-link" onClick={() => scrollToId('analytics')}>Analytics</button>
+                        </div>
                         <a
                             href="/login"
                             className="pv-btn pv-btn-primary pv-login-btn"
@@ -272,6 +285,8 @@ const StyleBlock = () => (
     align-items:center;
     flex-wrap:nowrap; pointer-events:auto;
   }
+  .pv-nav-links{ display:contents; }
+  .pv-nav .pv-menu-toggle{ display:none; }
   .pv-link{
     background:transparent; border:0;
     color:var(--pv-text-dim); font-weight:700;
@@ -388,25 +403,29 @@ const StyleBlock = () => (
   .pv-flow-step-active{ border-color:rgba(71,160,255,.55); background:linear-gradient(140deg,rgba(39,112,226,.23),rgba(255,255,255,.06)); }
   .pv-flow-number{ align-self:flex-start; color:#79b4ff; font-size:.67rem; font-weight:900; letter-spacing:.08em; }
   .pv-flow-icon{ display:grid; place-items:center; flex:0 0 29px; width:29px; height:29px; border-radius:9px; color:#b9d7ff; background:rgba(62,132,236,.22); font-size:1rem; font-weight:900; }
-  .pv-flow-step strong,.pv-flow-step small{ display:block; position:relative; z-index:1; }.pv-flow-step strong{ color:#f0f6ff; font-size:.82rem; }.pv-flow-step small{ margin-top:3px; color:#8ca8cb; font-size:.69rem; font-weight:700; white-space:nowrap; }
+  .pv-flow-step strong,.pv-flow-step small{ display:block; position:relative; z-index:1; }.pv-flow-step strong{ color:#f0f6ff; font-size:.82rem; }.pv-flow-step small{ margin-top:3px; color:#8ca8cb; font-size:.69rem; font-weight:700; overflow-wrap:anywhere; }
   .pv-flow-line{ align-self:center; width:22px; height:1px; flex:0 0 22px; background:linear-gradient(90deg,rgba(83,160,255,.3),rgba(83,160,255,.9),rgba(83,160,255,.3)); box-shadow:0 0 10px rgba(83,160,255,.4); }
   .pv-flow-progress{ height:3px; margin:13px 2px 0; border-radius:99px; background:rgba(255,255,255,.10); overflow:hidden; }.pv-flow-progress span{ display:block; width:34%; height:100%; border-radius:inherit; background:linear-gradient(90deg,#4c9aff,#64e4c2); box-shadow:0 0 12px rgba(76,154,255,.8); animation:pvFlowProgress 5.2s ease-in-out infinite; }
   @keyframes pvFlowPulse{ 0%,100%{ box-shadow:0 0 0 0 rgba(57,214,162,.5) } 50%{ box-shadow:0 0 0 7px rgba(57,214,162,0) } }
   @keyframes pvFlowSheen{ 0%,25%{ transform:translateX(-120%) } 55%,100%{ transform:translateX(120%) } }
   @keyframes pvFlowProgress{ 0%{ transform:translateX(-110%); width:22% } 55%{ transform:translateX(130%); width:40% } 100%{ transform:translateX(300%); width:22% } }
-  @media (max-width: 760px){
+  @media (max-width: 900px){
     .pv-flow-preview-head{ align-items:flex-start; flex-direction:column; gap:5px; }
     .pv-flow-track{ flex-direction:column; gap:7px; }
     .pv-flow-line{ width:1px; height:13px; flex-basis:13px; margin-left:24px; }
     .pv-flow-step small{ white-space:normal; }
     .pv-hero-content{ padding-right:clamp(16px,4vw,28px); }
     .pv-hero-visual{ position:relative; right:auto; top:auto; width:min(92%,430px); margin:34px auto 0; transform:none; }
-    .pv-hero{ display:block; }
+    .pv-hero{ display:flex; flex-direction:column; align-items:center; min-height:auto; }
+    .pv-hero-visual{ order:1; }
+    .pv-hero-content{ min-width:0; }
   }
 
   @media (max-width: 1080px){
     .pv-head-inner{ gap:12px; }
-    .pv-link{ padding-inline:7px; font-size:.9rem; }
+    .pv-nav-links{ display:contents; }
+  .pv-nav .pv-menu-toggle{ display:none; }
+  .pv-link{ padding-inline:7px; font-size:.9rem; }
     .pv-btn{ padding-inline:11px; }
   }
   @media (max-width: 900px){
@@ -414,11 +433,21 @@ const StyleBlock = () => (
     .pv-nav::-webkit-scrollbar{ display:none; }
   }
   @media (max-width: 700px){
-    .pv-head-inner{ width:min(calc(100% - 24px),1180px); min-height:58px; flex-wrap:wrap; padding:9px 0 8px; }
-    .pv-brand-logo{ width:clamp(145px,48vw,178px); max-height:38px; }
-    .pv-nav{ width:100%; order:2; justify-content:center; overflow:visible; flex-wrap:wrap; row-gap:4px; padding-top:5px; border-top:1px solid rgba(255,255,255,.08); }
-    .pv-link{ padding:7px 6px; font-size:.82rem; }
-    .pv-btn{ padding:9px 10px; }
+    .pv-head-inner{ width:calc(100% - 24px); min-height:64px; gap:8px; padding-block:8px; }
+    .pv-brand-logo{ width:clamp(108px,36vw,156px); max-height:38px; }
+    .pv-nav{ flex:0 1 auto; justify-content:flex-end; gap:6px; overflow:visible; }
+    .pv-nav .pv-menu-toggle{ display:inline-flex; }
+    .pv-nav .pv-btn, .pv-cta-row .pv-btn{ min-height:44px; padding-inline:10px; }
+    .pv-nav-links{ display:none; }
+    .pv-nav-links[data-open="true"]{ position:absolute; top:100%; inset-inline:0; display:grid; padding:8px 12px; background:#101c30; box-shadow:0 12px 24px #0006; }
+    .pv-nav-links .pv-link{ min-height:44px; text-align:left; }
+    .pv-hero{ padding-block:32px; }
+    .pv-hero-title{ font-size:clamp(30px,8vw,46px); }
+    .pv-hero-sub{ font-size:1rem; line-height:1.55; margin-top:16px; }
+    .pv-flow-preview{ margin-top:20px; }
+    .pv-hero-visual{ width:calc(100% - 32px); max-width:430px; margin-top:24px; }
+    .pv-live-card{ padding:14px; }
+    .pv-orbit, .pv-hero-particles{ display:none; }
   }
   /* Why PayVerify ------------------------------------------------------------------------ */
   .pv-why{
@@ -530,7 +559,7 @@ const StyleBlock = () => (
 
   /* Motion prefs ------------------------------------------------------------------------- */
   @media (prefers-reduced-motion: reduce){
-    .pv-brand-logo, .pv-hero-particles span, .pv-live-card, .pv-live-card::before, .pv-live-scan, .pv-orbit{ animation:none !important; }
+    .pv-brand-logo, .pv-hero-particles span, .pv-live-card, .pv-live-card::before, .pv-live-scan, .pv-orbit, .pv-flow-pulse, .pv-flow-step::after, .pv-flow-progress span{ animation:none !important; }
   }
   `}</style>
 );
