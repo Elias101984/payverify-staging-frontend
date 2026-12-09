@@ -114,6 +114,40 @@
 .pv-application-progress .is-complete .pv-application-marker { color: #a2efd4; background: #173c42; }
 .pv-application-progress [aria-current="step"] .pv-application-marker { color: #0b1b33; background: #a0c9ff; }
 .pv-application-error { margin: 0; color: #ffb9b6; }
+.pv-application-summary .pv-application-dashboard {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: .65rem 1.2rem;
+    border: 1px solid #8bf4ba;
+    border-radius: .65rem;
+    background: #6ee7a3;
+    color: #092b1b;
+    font-weight: 800;
+    text-decoration: none;
+    box-shadow: 0 0 12px #53e99c55;
+    animation: pv-dashboard-glow 1.6s ease-in-out 3;
+}
+
+.pv-application-summary .pv-application-dashboard:hover {
+    background: #a4f7c5;
+    color: #092b1b;
+}
+
+.pv-application-summary .pv-application-dashboard:focus-visible {
+    outline: 2px solid #f0fff6;
+    outline-offset: 4px;
+}
+
+@keyframes pv-dashboard-glow {
+    50% { box-shadow: 0 0 24px 4px #53e99c99; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .pv-application-summary .pv-application-dashboard { animation: none; }
+}
+
 .pv-application-actions {
     display: flex;
     flex-wrap: wrap;

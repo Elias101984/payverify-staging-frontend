@@ -91,7 +91,7 @@ export default function ApplicationReviewPage() {
                         <dt>Submitted</dt>
                         <dd><time dateTime={application.submitted_at}>{new Date(application.submitted_at).toLocaleString()}</time></dd>
                     </dl>
-                    {active && <Link to="/dashboard">Open dashboard</Link>}
+                    {active && <Link className="pv-application-dashboard" to="/dashboard">Open dashboard</Link>}
                     {canPreviewDashboard && <Link to="?view=dashboard">Open dashboard preview</Link>}
                 </section>
                 <section className="pv-application-progress" aria-labelledby="application-progress-title">
