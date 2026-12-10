@@ -51,6 +51,7 @@ import BankProtectedRoute from './components/BankProtectedRoute';
 const ForgotPasswordPage = lazy(() => import('./pages/ForgotPasswordPage'));
 const ResetPasswordPage = lazy(() => import('./pages/ResetPasswordPage'));
 
+const MerchantVerificationPage = lazy(() => import('./pages/MerchantVerificationPage'));
 const InvoicePayPage = lazy(() => import('./pages/InvoicePayPage'));
 
 const PurchaseOrderDetailsPage = lazy(() => import('./pages/PurchaseOrderDetailsPage'));
@@ -112,6 +113,10 @@ const App = () => {
                     element={<InvoicePayPage />}
                 />
 
+                <Route
+                    path="/pay/:invoiceId/verify"
+                    element={<MerchantVerificationPage />}
+                />
                 <Route
                     path="/invoice-pay/:invoiceId"
                     element={<InvoicePayPage />}

@@ -3,6 +3,7 @@ import './PurchaseOrdersModal.css';
 import React, { useEffect, useState } from 'react';
 import { Modal, Button, Table, Badge, Form, Spinner } from 'react-bootstrap';
 import { toast } from 'react-toastify';
+import { Link, useNavigate } from 'react-router-dom';
 import api from '../services/api';
 import { useAuth } from '../contexts/AuthContext';
 
@@ -468,20 +469,36 @@ const PurchaseOrdersModal: React.FC<PurchaseOrdersModalProps> = ({
      * COMPONENT RENDER
      * ============================================================================
      */
+    const navigate = useNavigate();
+    const orderPath = (id: string) => '/purchase-orders/' + encodeURIComponent(id);
+    const returnState = { returnTo: '/dashboard', openOrders: true };
+    const orderActions = (po: typeof paginatedOrders[number]) =>
+        ['pending', 'approved'].includes(po.status) && (po.paymentStatus || '').toLowerCase() !== 'paid' && (
+            <div className="d-flex gap-2 flex-wrap">
+                <Button size="sm" disabled={updatingId === po.id} onClick={() => handleOpenPaymentPackage(po)}>
+                    Open payment package
+                </Button>
+                <Button size="sm" variant="outline-danger" disabled={updatingId === po.id}
+                    onClick={() => handleStatusUpdate(po.id, 'cancelled')}>
+                    Cancel order
+                </Button>
+            </div>
+        );
+
     return (
         <>
             <Modal
                 show={open}
                 onHide={onClose}
                 size="xl"
-                centered
+                centered scrollable aria-labelledby="purchase-order-dialog-title"
                 backdrop="static"
                 className="pv-po-modal" backdropClassName="pv-po-backdrop"
             >
 
                 <Modal.Header closeButton>
 
-                    <Modal.Title>
+                    <Modal.Title id="purchase-order-dialog-title">
                         <i className="bi bi-receipt me-2"></i>
 
                         Purchase Orders
@@ -494,7 +511,7 @@ const PurchaseOrdersModal: React.FC<PurchaseOrdersModalProps> = ({
                     {/* ============================================================
                         FILTERS
                     ============================================================ */}
-                    <div className="mb-3 d-flex gap-2">
+                    <div className="mb-3 d-grid d-lg-flex gap-2">
 
                         <Form.Control
                             placeholder="Search..."
@@ -547,7 +564,32 @@ const PurchaseOrdersModal: React.FC<PurchaseOrdersModalProps> = ({
                     {/* ============================================================
                         PURCHASE ORDER TABLE
                     ============================================================ */}
-                    <Table hover responsive>
+                    <div className="d-lg-none">
+                        {paginatedOrders.map(po => (
+                            <details key={po.id} name="purchase-order-history" className="border rounded p-2 mb-2">
+                                <summary style={{ cursor: 'pointer', listStylePosition: 'outside', marginInlineStart: 18 }}>
+                                    <span className="d-inline-grid align-middle w-100" style={{ gridTemplateColumns: 'minmax(0, 1fr) auto', gap: '4px 8px' }}>
+                                        <strong>PO-{String(po.id).padStart(6, '0')}</strong>
+                                        <strong>{formatCurrency(po.amount)}</strong>
+                                        <small>{formatDate(po.createdAt)}</small>
+                                        <span>{getStatusBadge(po.status)}</span>
+                                    </span>
+                                </summary>
+                                <dl className="d-grid gap-1 mt-2 pt-2 border-top" style={{ gridTemplateColumns: 'auto minmax(0, 1fr)' }}>
+                                    {isAdmin && <><dt>Merchant</dt><dd className="text-break">{po.merchantName}</dd></>}
+                                    <dt>Customer</dt><dd className="text-break">{getCustomerLabel(po)}</dd>
+                                    <dt>Order</dt><dd>{getStatusBadge(po.status)}</dd>
+                                    <dt>Payment</dt><dd>{getPaymentStatusBadge(po.paymentStatus)}</dd>
+                                    <dt>Settlement</dt><dd>{getSettlementStatusBadge(po)}</dd>
+                                    <dt>Due date</dt><dd>{formatDate(po.dueDate)}</dd>
+                                </dl>
+                                <Link className="link-light d-inline-block mb-2" to={orderPath(po.id)} state={returnState}>View order details</Link>
+                                {orderActions(po)}
+                            </details>
+                        ))}
+                    </div>
+                    <div className="d-none d-lg-block">
+                    <Table hover responsive role="table">
 
                         <thead>
 
@@ -583,67 +625,55 @@ const PurchaseOrdersModal: React.FC<PurchaseOrdersModalProps> = ({
 
                             {paginatedOrders.map(po => (
 
-                                <tr key={po.id}>
+                                <tr key={po.id} role="row" style={{ cursor: 'pointer' }} onClick={(event) => {
+                                    if (!(event.target as HTMLElement).closest('a, button')) navigate(orderPath(po.id), { state: returnState });
+                                }}>
 
-                                    <td>
-                                        PO-{String(po.id).padStart(6, '0')}
+                                    <td role="cell" data-label="Order reference">
+                                        <Link
+                                            className="link-light text-decoration-underline"
+                                            to={'/purchase-orders/' + po.id}
+                                            state={{ returnTo: '/dashboard', openOrders: true }}
+                                        >
+                                            PO-{String(po.id).padStart(6, '0')}
+                                        </Link>
                                     </td>
 
                                     {isAdmin && (
-                                        <td>
+                                        <td role="cell" data-label="Merchant">
                                             {po.merchantName}
                                         </td>
                                     )}
 
-                                    <td>{getCustomerLabel(po)}</td>
+                                    <td role="cell" data-label="Customer">{getCustomerLabel(po)}</td>
 
-                                    <td>
+                                    <td role="cell" data-label="Amount">
                                         {formatCurrency(po.amount)}
                                     </td>
 
-                                    <td>
+                                    <td role="cell" data-label="Order">
                                         {getStatusBadge(po.status)}
                                     </td>
 
-                                    <td>
+                                    <td role="cell" data-label="Payment">
                                         {getPaymentStatusBadge(po.paymentStatus)}
                                     </td>
 
-                                    <td>
+                                    <td role="cell" data-label="Settlement">
                                         {getSettlementStatusBadge(po)}
                                     </td>
 
-                                    <td>
+                                    <td role="cell" data-label="Created">
                                         {formatDate(po.createdAt)}
                                     </td>
 
-                                    <td>
+                                    <td role="cell" data-label="Due date">
                                         {formatDate(po.dueDate)}
                                     </td>
 
-                                    <td>
+                                    <td role="cell" data-label="">
 
-                                        {['pending', 'approved'].includes(po.status) &&
-                                            (po.paymentStatus || '').toLowerCase() !== 'paid' && (
-                                                <div className="d-flex gap-2 flex-wrap">
-                                                    <Button
-                                                        size="sm"
-                                                        disabled={updatingId === po.id}
-                                                        onClick={() => handleOpenPaymentPackage(po)}
-                                                    >
-                                                        Open payment package
-                                                    </Button>
-                                                    <Button
-                                                        size="sm"
-                                                        variant="outline-danger"
-                                                        disabled={updatingId === po.id}
-                                                        onClick={() => handleStatusUpdate(po.id, 'cancelled')}
-                                                    >
-                                                        Cancel order
-                                                    </Button>
-                                                </div>
-                                            )}
-
+                                        {orderActions(po)}
                                     </td>
 
                                 </tr>
@@ -652,11 +682,12 @@ const PurchaseOrdersModal: React.FC<PurchaseOrdersModalProps> = ({
                         </tbody>
 
                     </Table>
+                    </div>
 
                     {/* ============================================================
                         PAGINATION CONTROLS
                     ============================================================ */}
-                    <div className="d-flex justify-content-between align-items-center mt-3">
+                    <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-3">
 
                         {/* LEFT SIDE */}
                         <div className="text-muted small">

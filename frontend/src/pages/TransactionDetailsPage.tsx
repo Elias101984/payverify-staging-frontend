@@ -27,13 +27,18 @@ type TxDetail = {
     merchant?: { id: number; name: string } | null;
     createdAt: string;
     qrUrl?: string | null;
+    orderId?: number;
+    paymentStatus?: string;
+    settlementStatus?: string;
+    settledAt?: string;
+    settledAmountKobo?: number;
 };
 
 const fmtNaira = (n: number) => `₦${Number(n || 0).toLocaleString()}`;
 
 const TransactionCreatedPage = () => {
     const { reference } = useParams<{ reference: string }>();
-    const { token } = useAuth() as any;
+    const { token, user } = useAuth();
     const navigate = useNavigate();
 
     const [tx, setTx] = useState<TxDetail | null>(null);
@@ -159,7 +164,7 @@ const TransactionCreatedPage = () => {
 
                                                 <div className="row gy-3">
                                                     <div className="col-5 text-light-50">Reference</div>
-                                                    <div className="col-7 fw-semibold font-monospace">
+                                                    <div className="col-7 fw-semibold font-monospace text-break">
                                                         {tx.reference}
                                                     </div>
 
@@ -176,6 +181,25 @@ const TransactionCreatedPage = () => {
                                                         {tx.merchant?.name ?? '—'}
                                                     </div>
 
+                                                    {tx.paymentStatus && <>
+                                                        <div className="col-5 text-light-50">Payment</div>
+                                                        <div className="col-7 text-capitalize">{tx.paymentStatus}</div>
+                                                    </>}
+                                                    {tx.settlementStatus && <>
+                                                        <div className="col-5 text-light-50">Settlement</div>
+                                                        <div className="col-7 text-capitalize">{tx.settlementStatus.replaceAll('_', ' ')}</div>
+                                                    </>}
+                                                    {tx.settledAt && <>
+                                                        <div className="col-5 text-light-50">Settlement date</div>
+                                                        <div className="col-7">{new Date(tx.settledAt).toLocaleString()}</div>
+                                                    </>}
+                                                    {tx.settledAmountKobo != null && <>
+                                                        <div className="col-5 text-light-50">Settled amount</div>
+                                                        <div className="col-7">{fmtNaira(Number(tx.settledAmountKobo) / 100)}</div>
+                                                    </>}
+                                                    {tx.orderId && user?.role !== 'admin' && (
+                                                        <div className="col-12"><Link to={`/purchase-orders/${tx.orderId}`}>View order details</Link></div>
+                                                    )}
                                                     <div className="col-5 text-light-50">Created</div>
                                                     <div className="col-7 fw-semibold">
                                                         {new Date(tx.createdAt).toLocaleString()}

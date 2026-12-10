@@ -224,10 +224,12 @@
 
 /* Responsive layout */
 
-@media (max-width: 768px) {
+@media (max-width: 991.98px) {
     .pv-po-modal .modal-dialog {
-        max-width: calc(100vw - 20px);
-        margin: 10px auto;
+        max-width: calc(100% - max(10px, env(safe-area-inset-left)) - max(10px, env(safe-area-inset-right)));
+        margin: max(10px, env(safe-area-inset-top)) auto max(10px, env(safe-area-inset-bottom));
+        height: calc(100dvh - max(10px, env(safe-area-inset-top)) - max(10px, env(safe-area-inset-bottom)));
+        min-height: 0;
     }
 
     .pv-po-modal .modal-content {
@@ -237,7 +239,7 @@
     .pv-po-modal .modal-header,
     .pv-po-modal .modal-body,
     .pv-po-modal .modal-footer {
-        padding: 16px;
+        padding: 10px 12px;
     }
 
     .pv-po-modal .modal-body > .d-flex {
@@ -245,7 +247,9 @@
     }
 
     .pv-po-modal .modal-body {
-        max-height: 72vh;
+        min-height: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
     }
 }
 

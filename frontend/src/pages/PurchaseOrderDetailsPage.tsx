@@ -1,14 +1,31 @@
-﻿import { useEffect, useState } from 'react';
-import { Link, useLocation, useParams, useNavigate } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation, useNavigationType, useParams, useNavigate } from 'react-router-dom';
 import api, { fetchPurchaseOrderById } from '../services/api';
 import PaymentRequestModal, { extractPaymentToken } from '../components/PaymentRequestModal';
 import { toast } from 'react-toastify';
+import { useAuth } from '../contexts/AuthContext';
 
 export default function PurchaseOrderDetailsPage() {
     const { id } = useParams();
     const navigate = useNavigate();
     const location = useLocation();
-    const fromFinancials = location.state?.returnTo === '/financials';
+    const navigationType = useNavigationType();
+    const { user } = useAuth();
+    const isMerchant = user?.role === 'merchant';
+
+    const fromFinancials = navigationType !== 'POP' && location.state?.returnTo === '/financials';
+
+    const backToOrders = () => {
+        if (fromFinancials) {
+            navigate('/financials', { replace: true });
+            return;
+        }
+        if (navigationType !== 'POP' && location.state?.returnTo === '/dashboard') {
+            navigate('/dashboard', { replace: true, state: { openOrders: location.state.openOrders === true } });
+            return;
+        }
+        navigate('/dashboard', { replace: true, state: { openOrders: isMerchant } });
+    };
 
     const [po, setPo] = useState<any>(null);
     const [loading, setLoading] = useState(true);
@@ -340,12 +357,9 @@ export default function PurchaseOrderDetailsPage() {
 
                 <button
                     className="btn btn-outline-light btn-sm mb-3"
-                    onClick={() => {
-                        if (fromFinancials) navigate('/financials', { replace: true });
-                        else navigate(-1);
-                    }}
+                    onClick={backToOrders}
                 >
-                    {fromFinancials ? '← Back to Financials' : '← Back'}
+                    {fromFinancials ? "← Back to Financials" : "← Back to Orders"}
                 </button>
 
                 <div className="pv-po-shell">
@@ -427,11 +441,18 @@ export default function PurchaseOrderDetailsPage() {
                                 <InfoRow label="Payment Intent ID" value={po.paymentIntentId || po.paymentIntent?.id || 'N/A'} />
                                 <InfoRow label="Payment Status" value={po.paymentStatus || po.paymentIntent?.status || 'N/A'} />
 
+                                {po.invoice?.amountPaid != null && (
+                                    <InfoRow label="Amount paid" value={money(po.invoice.amountPaid)} />
+                                )}
+                                {po.invoice?.balanceDue != null && (
+                                    <InfoRow label="Outstanding balance" value={money(po.invoice.balanceDue)} />
+                                )}
+
                                 {paymentToken && (
                                     <Link className="btn btn-primary btn-sm mt-2"
                                         to={'/pay/' + encodeURIComponent(paymentToken)}
                                         state={{ invoiceReturnTo: location.pathname }}>
-                                        Open Payment Link
+                                        {isPaid ? 'View payment receipt' : 'View invoice'}
                                     </Link>
                                 )}
                             </div>
@@ -547,7 +568,19 @@ export default function PurchaseOrderDetailsPage() {
                                 <div className="pv-info-card">
                                     <h6>Line Items</h6>
 
-                                    <div className="table-responsive">
+                                    <ul className="list-unstyled d-md-none mb-0">
+                                        {po.items.map((item: any, index: number) => (
+                                            <li key={item.id ?? index} className="border-top py-2">
+                                                <div className="d-flex justify-content-between gap-2">
+                                                    <strong style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{item.itemName || item.name}</strong>
+                                                    <strong className="text-nowrap">{money(item.lineTotal ?? item.total)}</strong>
+                                                </div>
+                                                {item.description && <div style={{ overflowWrap: 'anywhere' }}>{item.description}</div>}
+                                                <small>Qty {item.quantity} · {money(item.unitPrice)} each</small>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                    <div className="table-responsive d-none d-md-block">
                                         <table className="table table-dark table-sm table-hover mb-0">
                                             <thead>
                                                 <tr>
@@ -566,7 +599,7 @@ export default function PurchaseOrderDetailsPage() {
                                                         <td>{item.description || 'N/A'}</td>
                                                         <td>{item.quantity || 0}</td>
                                                         <td>{money(item.unitPrice)}</td>
-                                                        <td>{money(item.lineTotal || item.total)}</td>
+                                                        <td>{money(item.lineTotal ?? item.total)}</td>
                                                     </tr>
                                                 ))}
                                             </tbody>

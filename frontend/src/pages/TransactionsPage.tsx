@@ -12,7 +12,7 @@
 // ------------------------------------------------------------------------------------------
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import ReactApexChart from 'react-apexcharts';
 import type { ApexOptions } from 'apexcharts';
 import Navbar from '../components/Navbar';
@@ -389,13 +389,54 @@ function FiltersCard(props: {
 }
 
 function TransactionsTable(props: { rows: Tx[]; isAdmin: boolean; loading: boolean; error: string | null }) {
-    const { rows, isAdmin, loading, error } = props;
+    const { rows, loading, error } = props;
+    const navigate = useNavigate();
+    const [copyMessage, setCopyMessage] = useState('');
+    const details = (reference: string) => '/transactions/' + encodeURIComponent(reference);
+    const compactDate = (value: string) => {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return 'Date unavailable';
+        return date.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) +
+            ' · ' + date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    };
 
     return (
         <div className="card shadow-sm" style={S.card}>
             <div className="card-body p-0">
                 {error && <div className="alert alert-danger m-3 mb-0">{error}</div>}
-                <div className="table-responsive">
+                <div className="d-md-none p-2">
+                    {loading && <p role="status">Loading transactions…</p>}
+                    {!loading && !error && rows.length === 0 && <p>No transactions found.</p>}
+                    <p className={copyMessage ? 'small mb-2' : 'visually-hidden'} role="status">{copyMessage}</p>
+                    {!loading && !error && rows.map(tx => (
+                        <details key={tx.id} name="transaction-history" className="border rounded p-2 mb-2">
+                            <summary style={{ cursor: 'pointer', listStylePosition: 'outside', marginInlineStart: 18 }}>
+                                <span className="d-inline-grid align-middle w-100" style={{ gridTemplateColumns: 'minmax(0, 1fr) auto', gap: '2px 8px' }}>
+                                    <strong className="text-truncate font-monospace">{tx.reference}</strong>
+                                    <strong>₦{Number(tx.amount || 0).toLocaleString('en-NG')}</strong>
+                                    <small className="text-nowrap">{compactDate(tx.createdAt)}</small>
+                                    <span className="badge text-bg-secondary align-self-center">{tx.status}</span>
+                                </span>
+                            </summary>
+                            <div className="border-top mt-2 pt-2">
+                                <div className="text-break">{tx.merchant?.name || 'Merchant #' + tx.merchantId}</div>
+                                <div className="font-monospace" style={{ overflowWrap: 'anywhere' }}>{tx.reference}</div>
+                                <div className="d-flex flex-wrap gap-2 mt-2">
+                                    <button className="btn btn-sm btn-outline-secondary" onClick={async () => {
+                                        try {
+                                            await navigator.clipboard.writeText(tx.reference);
+                                            setCopyMessage('Reference copied');
+                                        } catch {
+                                            setCopyMessage('Copy failed. You can select the full reference above.');
+                                        }
+                                    }}>Copy reference</button>
+                                    <Link className="btn btn-sm btn-outline-primary" to={details(tx.reference)}>View transaction</Link>
+                                </div>
+                            </div>
+                        </details>
+                    ))}
+                </div>
+                <div className="table-responsive d-none d-md-block">
                     <table className="table table-striped table-hover mb-0">
                         <thead className="table-light">
                             <tr>
@@ -427,14 +468,17 @@ function TransactionsTable(props: { rows: Tx[]; isAdmin: boolean; loading: boole
                                         tx.status === 'failed' ? S.badgeDanger : S.badgePending;
 
                                 return (
-                                    <tr key={tx.id}>
-                                        <td>{new Date(tx.createdAt).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })}</td>
+                                    <tr key={tx.id} onClick={(event) => {
+                                        if (!(event.target as HTMLElement).closest('a')) navigate(details(tx.reference));
+                                    }} style={{ cursor: 'pointer' }}>
+                                        <td className="text-nowrap">{compactDate(tx.createdAt)}</td>
                                         <td className="font-monospace">
                                             {/* 🔗 Change: clickable reference -> /transactions/:reference */}
                                             <Link
-                                                to={`/transactions/${tx.reference}`}
-                                                className="text-primary text-decoration-none"
-                                                title="Open details"
+                                                to={details(tx.reference)}
+                                                className="text-primary text-decoration-none d-block text-truncate"
+                                                style={{ maxWidth: "clamp(9rem, 26vw, 30rem)" }}
+                                                title={tx.reference}
                                             >
                                                 {tx.reference}
                                             </Link>
@@ -462,7 +506,7 @@ function PaginationFooter(props: {
     const canNext = offset + limit < total;
 
     return (
-        <div className="d-flex justify-content-between align-items-center mt-2">
+        <div className="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-2">
             <div className="text-muted small">
                 Page {Math.floor(offset / limit) + 1} • Showing {visibleCount} of {total.toLocaleString()}
             </div>

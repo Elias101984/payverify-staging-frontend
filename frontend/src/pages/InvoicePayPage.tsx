@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faShieldAlt } from "@fortawesome/free-solid-svg-icons";
 import { Badge, Button, Form, Spinner } from "react-bootstrap";
 import { Link, useLocation, useParams } from "react-router-dom";
+import { QRCodeSVG } from "qrcode.react";
 import { toast } from "react-toastify";
 
 import api from "../services/api";
@@ -85,14 +86,18 @@ export default function InvoicePayPage() {
     const exitState = isStaff && exitTo === "/dashboard" ? { openOrders: true } : undefined;
     const invoiceHeader = (
         <header className="pv-public-header">
-            <Link to={exitTo} state={exitState} replace className="pv-invoice-exit">
-                <span aria-hidden="true">←</span> Back
+            <Link to={exitTo} state={exitState} replace className="pv-invoice-exit" aria-label="Back">
+                <span aria-hidden="true">←</span> <span className="pv-invoice-exit-label">Back</span>
             </Link>
             <img className="pv-public-logo" src={payVerifyLogo} alt="PayVerify" />
             <span className="pv-invoice-provider">Secure payment via Paystack</span>
         </header>
     );
     const invoiceToken = String(params.invoiceId || "").trim();
+    const verificationPath = `/pay/${encodeURIComponent(invoiceToken)}/verify`;
+    const verificationUrl = new URL(verificationPath, window.location.origin).href;
+
+    const checkoutRef = useRef<HTMLElement>(null);
 
     const [payload, setPayload] =
         useState<PublicInvoicePayload | null>(null);
@@ -101,6 +106,21 @@ export default function InvoicePayPage() {
     const [loading, setLoading] = useState(true);
     const [startingPayment, setStartingPayment] = useState(false);
     const [error, setError] = useState("");
+
+    useEffect(() => {
+        const viewport = window.visualViewport;
+        const checkout = checkoutRef.current;
+        if (!viewport || !checkout) return;
+
+        const resize = () => {
+            if (viewport.scale === 1) {
+                checkout.style.setProperty('--pv-checkout-height', `${Math.floor(viewport.height)}px`);
+            }
+        };
+        resize();
+        viewport.addEventListener('resize', resize);
+        return () => viewport.removeEventListener('resize', resize);
+    }, [loading, payload, error]);
 
     const loadInvoice = useCallback(
         async (silent = false) => {
@@ -474,131 +494,142 @@ export default function InvoicePayPage() {
     }
 
     return (
-        <main className="pv-public-invoice">
+        <main className="pv-public-invoice pv-checkout" ref={checkoutRef}>
             {invoiceHeader}
 
             <section className="pv-invoice-card">
-                <div className="pv-invoice-heading">
-                    <div>
-                        <span className="pv-eyebrow">Invoice</span>
-                        <h1>{payload.order?.reference || `#${payload.invoice.id}`}</h1>
+                <div className="pv-checkout-review">
+                    <div className="pv-invoice-heading">
+                        <div>
+                            <span className="pv-eyebrow">Invoice</span>
+                            <h1>{payload.order?.reference || `#${payload.invoice.id}`}</h1>
+                        </div>
+                        <Badge bg={shouldConfirm ? "info" : "warning"}>
+                            {shouldConfirm ? "Payment pending" : "Awaiting payment"}
+                        </Badge>
                     </div>
-                    <Badge bg={shouldConfirm ? "info" : "warning"}>
-                        {shouldConfirm ? "Payment pending" : "Awaiting payment"}
-                    </Badge>
-                </div>
 
-                <div className={
-                    payload.verifiedDestination
-                        ? "pv-verification pv-verified"
-                        : "pv-verification pv-unverified"
-                }>
-                    <div>
-                        <strong>{payload.verifiedDestination
-                            ? "Verified payment destination"
-                            : payload.verification.verified
-                                ? "Merchant registered with PayVerify"
-                                : "Merchant registration not confirmed"}</strong>
-                        <p>{payload.merchant?.name || payload.verification.merchantName || "Merchant"}</p>
-                        {payload.verifiedDestination ? (
-                            <div className="pv-destination">
-                                <span className="pv-destination-shield" aria-hidden="true">
-                                    <FontAwesomeIcon icon={faShieldAlt} />
-                                </span>
-                                <div className="pv-destination-copy">
-                                    <span>Settlement account <strong aria-label={`Ending in ${payload.verifiedDestination.accountLastFour}`}>
-                                    •••• {payload.verifiedDestination.accountLastFour}
-                                    </strong></span>
-                                    <p>PayVerify verified this settlement account as the correct payment destination for this merchant.</p>
+                    <div className={
+                        payload.verifiedDestination
+                            ? "pv-verification pv-verified pv-verification-with-qr"
+                            : "pv-verification pv-unverified"
+                    }>
+                        <div>
+                            <strong>{payload.verifiedDestination
+                                ? "Verified payment destination"
+                                : payload.verification.verified
+                                    ? "Merchant registered with PayVerify"
+                                    : "Merchant registration not confirmed"}</strong>
+                            <p>{payload.merchant?.name || payload.verification.merchantName || "Merchant"}</p>
+                            {payload.verifiedDestination ? (
+                                <div className="pv-destination">
+                                    <span className="pv-destination-shield" aria-hidden="true">
+                                        <FontAwesomeIcon icon={faShieldAlt} />
+                                    </span>
+                                    <div className="pv-destination-copy">
+                                        <span>Settlement account <strong aria-label={`Ending in ${payload.verifiedDestination.accountLastFour}`}>
+                                        •••• {payload.verifiedDestination.accountLastFour}
+                                        </strong></span>
+                                        <Link className="pv-verification-link" to={verificationPath} state={{ paymentReturnState: state }}>Verify merchant details →</Link>
+                                        <small className="d-block">Scan to verify the merchant.</small>
+                                    </div>
                                 </div>
-                            </div>
-                        ) : <small>Settlement account verification is unavailable for this invoice.</small>}
+                            ) : <small>Settlement account verification is unavailable for this invoice.</small>}
+                        </div>
+                        {payload.verifiedDestination && (
+                            <Link className="pv-verification-qr" to={verificationPath} state={{ paymentReturnState: state }} aria-label="Verify merchant details using the QR code">
+                                <QRCodeSVG value={verificationUrl} size={100} marginSize={4} level="M" aria-hidden="true" />
+                            </Link>
+                        )}
+                    </div>
+
+                    <div className="pv-order-summary">
+                        <h2>Invoice summary</h2>
+                        <div className="pv-customer-summary">
+                            <span>Customer</span>
+                            <strong>{payload.order?.customerName || payload.payment.customerName || "Walk-in customer"}</strong>
+                        </div>
+                        <div className="pv-checkout-items" role="region" aria-label="Invoice line items" tabIndex={0}>
+                            {payload.order?.items?.length ? (
+                                payload.order.items.map((item) => (
+                                    <div className="pv-line-item" key={item.id}>
+                                        <div>
+                                            <strong>{item.name}</strong>
+                                            <small>{item.quantity} × {formatNaira(item.unitPrice)}</small>
+                                        </div>
+                                        <span>{formatNaira(item.lineTotal)}</span>
+                                    </div>
+                                ))
+                            ) : (
+                                <div className="pv-line-item">
+                                    <div><strong>{payload.order?.description || "Order payment"}</strong></div>
+                                    <span>{formatNaira(payload.invoice.amount)}</span>
+                                </div>
+                            )}
+                        </div>
                     </div>
                 </div>
-
-                <div className="pv-order-summary">
-                    <h2>Invoice summary</h2>
-                    <div className="pv-customer-summary">
-                        <span>Customer</span>
-                        <strong>{payload.order?.customerName || payload.payment.customerName || "Walk-in customer"}</strong>
-                    </div>
-                    {payload.order?.items?.length ? (
-                        payload.order.items.map((item) => (
-                            <div className="pv-line-item" key={item.id}>
-                                <div>
-                                    <strong>{item.name}</strong>
-                                    <small>{item.quantity} × {formatNaira(item.unitPrice)}</small>
-                                </div>
-                                <span>{formatNaira(item.lineTotal)}</span>
-                            </div>
-                        ))
-                    ) : (
-                        <div className="pv-line-item">
-                            <div><strong>{payload.order?.description || "Order payment"}</strong></div>
-                            <span>{formatNaira(payload.invoice.amount)}</span>
+                <footer className="pv-checkout-footer">
+                    {!payload.verification.verified && (
+                        <div className="pv-payment-paused" role="alert">
+                            {payload.verification.message ||
+                                "Payment is paused until PayVerify can confirm merchant registration."}
                         </div>
                     )}
+
+                    <div className="pv-receipt-fields">
+                        <Form.Group controlId="receipt-email">
+                            <Form.Label>Receipt email (optional)</Form.Label>
+                            <Form.Control
+                                type="email"
+                                value={email}
+                                placeholder="customer@example.com"
+                                onChange={(event) => setEmail(event.target.value)}
+                                disabled={startingPayment}
+                            />
+                        </Form.Group>
+
+                        <Form.Group controlId="receipt-phone">
+                            <Form.Label>Receipt phone (optional)</Form.Label>
+                            <Form.Control
+                                type="tel"
+                                value={phone}
+                                placeholder="+2348012345678"
+                                onChange={(event) => setPhone(event.target.value)}
+                                disabled={startingPayment}
+                            />
+                        </Form.Group>
+                    </div>
+
                     <div className="pv-total-row">
                         <span>Total</span>
                         <strong>{formatNaira(payload.invoice.amount)}</strong>
                     </div>
-                </div>
 
-                {!payload.verification.verified && (
-                    <div className="pv-payment-paused" role="alert">
-                        {payload.verification.message ||
-                            "Payment is paused until PayVerify can confirm merchant registration."}
-                    </div>
-                )}
+                    <Button
+                        className="w-100 pv-pay-button"
+                        size="lg"
+                        variant="success"
+                        onClick={handlePay}
+                        disabled={
+                            startingPayment ||
+                            isCancelled ||
+                            isExpired ||
+                            !payload.verification.available ||
+                            !payload.verification.verified
+                        }
+                    >
+                        {startingPayment
+                            ? "Opening secure checkout…"
+                            : payload.payment.checkoutStarted
+                                ? "Resume secure payment"
+                                : `Pay ${formatNaira(payload.invoice.amount)} securely`}
+                    </Button>
 
-                <Form.Group className="mt-4">
-                    <Form.Label>Receipt email (optional)</Form.Label>
-                    <Form.Control
-                        type="email"
-                        value={email}
-                        placeholder="customer@example.com"
-                        onChange={(event) => setEmail(event.target.value)}
-                        disabled={startingPayment}
-                    />
-                </Form.Group>
-
-                <Form.Group className="mt-3">
-                    <Form.Label>Receipt phone (optional)</Form.Label>
-                    <Form.Control
-                        type="tel"
-                        value={phone}
-                        placeholder="+2348012345678"
-                        onChange={(event) => setPhone(event.target.value)}
-                        disabled={startingPayment}
-                    />
-                    <Form.Text className="text-secondary">
-                        Leave both fields blank if you only want a printed receipt.
-                    </Form.Text>
-                </Form.Group>
-
-                <Button
-                    className="w-100 mt-3 pv-pay-button"
-                    size="lg"
-                    variant="success"
-                    onClick={handlePay}
-                    disabled={
-                        startingPayment ||
-                        isCancelled ||
-                        isExpired ||
-                        !payload.verification.available ||
-                        !payload.verification.verified
-                    }
-                >
-                    {startingPayment
-                        ? "Opening secure checkout…"
-                        : payload.payment.checkoutStarted
-                            ? "Resume secure payment"
-                            : `Pay ${formatNaira(payload.invoice.amount)} securely`}
-                </Button>
-
-                {isExpired && (
-                    <p className="pv-expired">This payment request has expired.</p>
-                )}
+                    {isExpired && (
+                        <p className="pv-expired">This payment request has expired.</p>
+                    )}
+                </footer>
             </section>
             <Styles />
         </main>
@@ -616,10 +647,11 @@ const Styles = () => (
                 linear-gradient(180deg, #07110c 0%, #0a1710 100%);
         }
         .pv-center { display: grid; place-content: center; justify-items: center; gap: 14px; }
-        .pv-public-header { width: min(660px, 100%); margin: 0 auto 18px; display: flex; justify-content: space-between; align-items: center; color: #a9bdb1; }
+        .pv-public-header { width: min(660px, 100%); margin: 0 auto 18px; display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; color: #a9bdb1; }
         .pv-public-logo { width:142px; height:auto; }
         .pv-invoice-exit {
             display: inline-flex;
+            justify-self: start;
             align-items: center;
             gap: 6px;
             min-width: 44px;
@@ -635,9 +667,11 @@ const Styles = () => (
         .pv-invoice-exit:hover { background: #244636; color: #fff; }
         .pv-invoice-exit:focus-visible { outline: 2px solid #a5f4cb; outline-offset: 3px; }
         .pv-invoice-loading { text-align: center; }
-        @media (max-width: 420px) {
-            .pv-invoice-provider { flex-basis: 100%; }
-        }
+        .pv-invoice-provider { justify-self: end; text-align: right; }
+        .pv-checkout-footer { margin-top: 16px; }
+        .pv-receipt-fields { display: grid; gap: 12px; }
+        .pv-checkout-items:focus-visible { outline: 2px solid #a5f4cb; outline-offset: -2px; }
+        .pv-receipt-fields .form-label { color: #c9ddd1; }
         .pv-invoice-card { width: min(660px, 100%); margin: 0 auto; padding: 26px; border: 1px solid rgba(255,255,255,.12); border-radius: 20px; background: rgba(15, 31, 22, .92); box-shadow: 0 24px 70px rgba(0,0,0,.36); }
         .pv-message-card { text-align: center; }
         .pv-cancelled-card h1 { margin: 8px 0; }
@@ -656,6 +690,20 @@ const Styles = () => (
         .pv-destination strong { margin-inline-start:4px; font-variant-numeric:tabular-nums; white-space:nowrap; }
         @keyframes pv-destination-glow { 50% { box-shadow:0 0 27px 5px #58f59caa, inset 0 0 12px #58f59c55; } }
         @media (prefers-reduced-motion: reduce) { .pv-destination-shield { animation:none; } }
+        .pv-verification-with-qr { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+        .pv-verification-with-qr > div { min-width: 0; }
+        .pv-verification-link { color: #a5f4cb; display: inline-block; }
+        .pv-verification-link:hover { color: #e2fff0; }
+        .pv-verification-qr { flex: 0 0 auto; display: block; background: white; border-radius: 4px; overflow: hidden; }
+        .pv-verification-qr svg { display: block; }
+        @media (max-width: 560px) {
+            .pv-checkout .pv-verification-with-qr { gap: 6px; line-height: 1.25; }
+            .pv-checkout .pv-verification-with-qr .pv-destination { align-items: start; gap: 4px; }
+            .pv-checkout .pv-verification-with-qr .pv-destination-shield { flex-basis: 22px; height: 22px; font-size: .75rem; }
+            .pv-checkout .pv-verification-with-qr .pv-destination-copy { flex-basis: 0; }
+            .pv-verification-link { margin-top: 3px; }
+            .pv-verification-qr svg { width: 92px; height: 92px; }
+        }
         .pv-verification p, .pv-verification small { margin: 4px 0 0; color: inherit; opacity: .85; }
         .pv-order-summary { margin-top: 22px; }
         .pv-order-summary h2 { font-size: 1rem; color: #a9bdb1; margin-bottom: 10px; }
@@ -726,10 +774,7 @@ const Styles = () => (
             max-width: 100%;
         }
 
-        .pv-public-header {
-            gap: 12px;
-            flex-wrap: wrap;
-        }
+        .pv-public-header { gap: 8px; }
 
         .pv-public-logo {
             max-width: 100%;
@@ -825,6 +870,97 @@ const Styles = () => (
             .pv-pay-button {
                 font-size: 1rem;
                 padding: 12px;
+            }
+        }
+        @media (max-width: 560px) {
+            .pv-public-header {
+                padding: 0;
+                margin-bottom: 8px;
+                row-gap: 3px;
+            }
+
+            .pv-public-logo { width: 120px; }
+            .pv-invoice-provider {
+                grid-column: 1 / -1;
+                justify-self: center;
+                text-align: center;
+            }
+            .pv-invoice-exit {
+                width: 44px;
+                justify-content: center;
+                padding: 0;
+                font-size: 1.25rem;
+            }
+            .pv-invoice-exit-label { display: none; }
+
+            .pv-checkout {
+                display: flex;
+                flex-direction: column;
+                min-height: 0;
+                height: 100vh;
+                height: var(--pv-checkout-height, 100dvh);
+                padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+                    0 max(8px, env(safe-area-inset-left));
+            }
+            .pv-checkout .pv-invoice-card {
+                display: flex;
+                flex: 1;
+                flex-direction: column;
+                min-height: 0;
+                padding: 10px 11px 0;
+                border-radius: 14px 14px 0 0;
+            }
+
+            .pv-checkout-review {
+                display: flex;
+                flex: 1;
+                flex-direction: column;
+                gap: 6px;
+                min-height: 0;
+                overflow-y: auto;
+            }
+            .pv-checkout-review > :not(.pv-order-summary) { flex: none; }
+            .pv-checkout .pv-invoice-heading { gap: 4px; }
+            .pv-checkout .pv-invoice-heading h1 { font-size: 1rem; }
+            .pv-checkout .pv-verification { margin: 0; padding: 8px 10px; font-size: .875rem; }
+            .pv-checkout .pv-destination { margin-top: 5px; gap: 8px; flex-wrap: nowrap; }
+            .pv-checkout .pv-destination-shield { flex-basis: 32px; height: 32px; font-size: 1rem; border-radius: 9px; }
+            .pv-checkout .pv-destination-copy p { font-size: .75rem; line-height: 1.3; margin-top: 2px; }
+            .pv-checkout .pv-order-summary {
+                display: flex;
+                flex: 1 1 auto;
+                flex-direction: column;
+                min-height: 96px;
+                margin: 0;
+            }
+            .pv-checkout .pv-order-summary h2 { margin-bottom: 3px; font-size: .875rem; }
+            .pv-checkout .pv-customer-summary { padding: 3px 0 5px; }
+            .pv-checkout-items {
+                flex: 1 1 auto;
+                min-height: 0;
+                overflow-y: auto;
+            }
+            .pv-checkout .pv-line-item { padding: 5px 4px 5px 0; font-size: .875rem; line-height: 1.25; }
+            .pv-checkout .pv-line-item > div { flex-basis: 0; }
+            .pv-checkout .pv-line-item small { margin-top: 1px; }
+
+            .pv-checkout-footer {
+                position: sticky;
+                bottom: 0;
+                z-index: 1;
+                flex: none;
+                margin-top: 0;
+                padding: 7px 0 max(8px, env(safe-area-inset-bottom));
+                border-top: 1px solid #32483d;
+                background: #101f17;
+            }
+            .pv-receipt-fields { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 8px; }
+            .pv-receipt-fields .form-label { margin-bottom: 3px; font-size: .75rem; }
+            .pv-receipt-fields .form-control { min-height: 40px; padding: 5px 7px; }
+            .pv-checkout .pv-total-row { padding: 6px 0; font-size: 1rem; line-height: 1.25; }
+            .pv-checkout .pv-pay-button { min-height: 44px; padding: 7px 10px; }
+            .pv-checkout .pv-payment-paused, .pv-checkout .pv-expired {
+                margin: 0 0 4px; padding: 4px 0; font-size: .75rem;
             }
         }
         .pv-download-actions {
