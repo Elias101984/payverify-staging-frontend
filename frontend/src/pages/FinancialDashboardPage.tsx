@@ -9,6 +9,7 @@ type Money = number | string | null;
 type FinancialRow = {
     id: string;
     reference: string | null;
+    purchaseOrderId?: number | null;
     merchantName: string;
     grossKobo: Money;
     commissionKobo: Money;
@@ -223,7 +224,15 @@ export default function FinancialDashboardPage() {
                                     <tbody>
                                         {data?.transactions.map(row => (
                                             <tr key={row.id}>
-                                                <td>{row.reference || row.id}</td>
+                                                <td>
+                                                    {row.purchaseOrderId ? (
+                                                        <Link to={'/purchase-orders/' + row.purchaseOrderId}
+                                                            className="link-light text-decoration-underline"
+                                                            state={{ returnTo: '/financials' }}>
+                                                            {row.reference || `PO-${row.purchaseOrderId}`}
+                                                        </Link>
+                                                    ) : (row.reference || row.id)}
+                                                </td>
                                                 <td>{row.merchantName}</td>
                                                 <td>{money(row.grossKobo)}</td>
                                                 <td>{money(row.commissionKobo)}</td>

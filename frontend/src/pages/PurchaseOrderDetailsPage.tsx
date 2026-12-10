@@ -8,6 +8,7 @@ export default function PurchaseOrderDetailsPage() {
     const { id } = useParams();
     const navigate = useNavigate();
     const location = useLocation();
+    const fromFinancials = location.state?.returnTo === '/financials';
 
     const [po, setPo] = useState<any>(null);
     const [loading, setLoading] = useState(true);
@@ -339,9 +340,12 @@ export default function PurchaseOrderDetailsPage() {
 
                 <button
                     className="btn btn-outline-light btn-sm mb-3"
-                    onClick={() => navigate(-1)}
+                    onClick={() => {
+                        if (fromFinancials) navigate('/financials', { replace: true });
+                        else navigate(-1);
+                    }}
                 >
-                    ← Back
+                    {fromFinancials ? '← Back to Financials' : '← Back'}
                 </button>
 
                 <div className="pv-po-shell">
