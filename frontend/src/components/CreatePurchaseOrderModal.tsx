@@ -41,7 +41,7 @@ interface Props {
     isAdmin?: boolean;
 }
 
-type CatalogItem = { id: number; externalId: string; name: string; unitPrice: string | number; stockQuantity: number | null };
+type CatalogItem = { id: number; externalId: string; name: string; unitPrice: string | number; stockQuantity: number | null; soldQuantity?: string | number };
 
 function parseCatalogCsv(csv: string) {
     const rows = csv.trim().split(/\r?\n/);
@@ -381,6 +381,8 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
     const [catalog, setCatalog] = useState<CatalogItem[]>([]);
     const [catalogSearch, setCatalogSearch] = useState('');
     const [catalogMessage, setCatalogMessage] = useState('');
+    const [catalogSelection, setCatalogSelection] = useState('');
+    const [catalogVersion, setCatalogVersion] = useState(0);
     const [importingCatalog, setImportingCatalog] = useState(false);
 
     useEffect(() => {
@@ -395,7 +397,7 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
             if (!request.signal.aborted) setCatalog([]);
         }), 200);
         return () => { window.clearTimeout(timer); request.abort(); };
-    }, [open, token, isAdmin, isOnline, catalogSearch]);
+    }, [open, token, isAdmin, isOnline, catalogSearch, catalogVersion]);
 
     const changeInventorySetting = async (enabled: boolean) => {
         setSavingInventorySetting(true);
@@ -423,9 +425,10 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
             if (file.size > 256 * 1024) throw new Error('Use a CSV file smaller than 256 KB.');
             const items = parseCatalogCsv(await file.text());
             const { data } = await api.post('/inventory/import', { items });
-            const listing = await api.get('/inventory', { params: { q: catalogSearch } });
-            setCatalog(listing.data.items);
-            setCatalogMessage(`Imported ${data.imported} catalog items.`);
+            setCatalogSearch('');
+            setCatalogSelection('');
+            setCatalogVersion(version => version + 1);
+            setCatalogMessage(`Imported ${data.imported} catalog items. Choose a product below to add it to this order.`);
         } catch (error: any) {
             setCatalogMessage(error?.response?.data?.message || error?.message || 'Catalog import failed.');
         } finally {
@@ -433,16 +436,33 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
         }
     };
 
-    const selectCatalogItem = (index: number, value: string) => {
-        const product = catalog.find(item => item.id === Number(value));
+    const addCatalogItem = () => {
+        const product = catalog.find(item => item.id === Number(catalogSelection));
+        if (!product) return;
+
+        const line: ItemForm = {
+            inventoryItemId: product.id,
+            name: product.name,
+            unitPrice: String(product.unitPrice),
+            quantity: '1',
+            description: '',
+        };
+        setFormData(previous => {
+            const items = [...previous.items];
+            const emptyLine = items.findIndex(item => !item.inventoryItemId &&
+                !item.name.trim() && !item.description.trim() && !item.unitPrice && item.quantity === '1');
+            if (emptyLine === -1) items.push(line);
+            else items[emptyLine] = line;
+            return { ...previous, items };
+        });
+        setCatalogSelection('');
+    };
+
+    const unlinkCatalogItem = (index: number) => {
         setFormData(previous => ({
             ...previous,
-            items: previous.items.map((item, i) => i !== index ? item : {
-                ...item,
-                inventoryItemId: product?.id,
-                name: product?.name ?? item.name,
-                unitPrice: product ? String(product.unitPrice) : item.unitPrice,
-            }),
+            items: previous.items.map((item, i) =>
+                i === index ? { ...item, inventoryItemId: undefined } : item),
         }));
     };
 
@@ -615,20 +635,20 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
 
                         <hr className="border-secondary" />
 
-                        {!isAdmin && <Form.Group className="mb-3" controlId="merchant-inventory-catalog">
+                        {!isAdmin && <Form.Group className="mb-3 pv-inventory-tools" controlId="merchant-inventory-catalog">
                             <Form.Check type="switch" label="Enable inventory catalog"
                                 checked={inventoryEnabled === true}
                                 aria-describedby="merchant-inventory-help"
                                 disabled={!isOnline || inventoryEnabled === null || savingInventorySetting ||
                                     importingCatalog || formData.items.some(item => !!item.inventoryItemId)}
                                 onChange={event => void changeInventorySetting(event.target.checked)} />
-                            <Form.Text id="merchant-inventory-help">Applies to your merchant account. Free-text items remain available.</Form.Text>
+                            <Form.Text id="merchant-inventory-help">Enable this to add catalog products to orders. You can still enter items manually.</Form.Text>
                             {!inventoryEnabled && catalogMessage && <p className="mt-2" role="status">{catalogMessage}</p>}
                         </Form.Group>}
 
-                        {!isAdmin && inventoryEnabled && <details className="mb-3">
+                        {!isAdmin && inventoryEnabled && <details className="mb-3 pv-inventory-tools">
                             <summary>Import inventory catalog</summary>
-                            <p className="mt-2 mb-2">Use a CSV with the header <code>externalId,name,unitPrice,stockQuantity</code>. Imported stock is a snapshot.</p>
+                            <p className="mt-2 mb-2">Use a CSV with the header <code>externalId,name,unitPrice,stockQuantity</code>. Stock quantities set availability at import. Verified sales reduce availability after payment.</p>
                             <Form.Control type="file" accept=".csv,text/csv" aria-label="Inventory catalog CSV"
                                 disabled={!isOnline || importingCatalog}
                                 onChange={event => {
@@ -638,23 +658,37 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
                                     if (file) void importCatalog(file);
                                 }} />
                             {catalogMessage && <p className="mt-2" role="status">{catalogMessage}</p>}
-                            <Form.Control className="mt-2" aria-label="Search inventory catalog" placeholder="Search catalog by name or SKU"
-                                value={catalogSearch} onChange={event => setCatalogSearch(event.target.value)} />
                         </details>}
+
+                        {!isAdmin && inventoryEnabled && (
+                            <div className="pv-inventory-tools mb-3">
+                                <Form.Label htmlFor="inventory-search">Search catalog by name or SKU</Form.Label>
+                                <Form.Control id="inventory-search" type="search"
+                                    value={catalogSearch} onChange={event => {
+                                        setCatalogSearch(event.target.value);
+                                        setCatalogSelection('');
+                                    }} />
+                                <Form.Label className="mt-2" htmlFor="inventory-product">Catalog product</Form.Label>
+                                <div className="d-flex gap-2 flex-wrap">
+                                    <Form.Select id="inventory-product" className="pv-inventory-product"
+                                        value={catalogSelection} onChange={event => setCatalogSelection(event.target.value)}>
+                                        <option value="">{catalog.length ? 'Select a product' : 'No products found'}</option>
+                                        {catalog.map(product => <option key={product.id} value={product.id}>
+                                            {product.name} · {product.externalId}{product.soldQuantity == null ? '' : ` · Sold: ${product.soldQuantity}`}{product.stockQuantity == null ? '' : ` · Available: ${product.stockQuantity}`}
+                                        </option>)}
+                                    </Form.Select>
+                                    <Button type="button" className="pv-primary-btn"
+                                        disabled={!catalogSelection} onClick={addCatalogItem}>Add to order</Button>
+                                </div>
+                            </div>
+                        )}
 
                         {formData.items.map((item: ItemForm, index: number) => (
 
                             <Row key={index} className="mb-2">
-                                {!isAdmin && ((inventoryEnabled && catalog.length > 0) || item.inventoryItemId) && <Col xs={12} className="mb-2">
-                                    <Form.Select aria-label={`Catalog item for line ${index + 1}`}
-                                        value={item.inventoryItemId ?? ''} onChange={event => selectCatalogItem(index, event.target.value)}>
-                                        <option value="">Enter an item manually</option>
-                                        {item.inventoryItemId && !catalog.some(product => product.id === item.inventoryItemId) &&
-                                            <option value={item.inventoryItemId}>{item.name} (linked)</option>}
-                                        {inventoryEnabled && catalog.map(product => <option key={product.id} value={product.id}>
-                                            {product.name} · {product.externalId}{product.stockQuantity == null ? '' : ` · Imported stock: ${product.stockQuantity}`}
-                                        </option>)}
-                                    </Form.Select>
+                                {item.inventoryItemId && <Col xs={12} className="mb-2">
+                                    <Button type="button" size="sm" variant="outline-light"
+                                        onClick={() => unlinkCatalogItem(index)}>Enter line {index + 1} manually</Button>
                                 </Col>}
 
                                 <Col>
@@ -878,6 +912,33 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
     font-weight: 500;
 
     transition: all 0.2s ease;
+}
+
+.pv-inventory-tools,
+.pv-inventory-tools .form-text,
+.pv-inventory-tools .form-label,
+.pv-inventory-tools code {
+    color: #eaf2ff !important;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.pv-inventory-tools summary {
+    color: #a8d2ff;
+    font-weight: 700;
+}
+
+.pv-inventory-tools .form-control,
+.pv-inventory-tools .form-select {
+    color: #f4f8ff;
+    background-color: #172543;
+    border-color: #6684b5;
+    color-scheme: dark;
+}
+
+.pv-inventory-product {
+    flex: 1 1 200px;
+    min-width: 0;
 }
 
 .pv-input::placeholder {
