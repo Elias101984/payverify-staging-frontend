@@ -62,7 +62,7 @@ export const refreshAccess = () => {
 api.interceptors.request.use(async (config) => {
     const path = config.url || '';
     if (path.startsWith('/auth/')) config.baseURL = AUTH_API_BASE_URL;
-    if (/^\/bank(?:\/|$)/.test(path) || /^\/auth\/(login|register|verify-email|forgot-password|reset-password|resend-email-otp)$/.test(path)) return config;
+    if (/^\/bank(?:\/|$)/.test(path) || /^\/auth\/(login|login\/verify-code|register|verify-email|forgot-password|reset-password|resend-email-otp)$/.test(path)) return config;
     if (accessToken) {
         const payload = JSON.parse(atob(accessToken.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')));
         if (payload.exp * 1000 <= Date.now() + 30000) await refreshAccess();
@@ -89,7 +89,7 @@ export const fetchPurchaseOrderById = (
 
 api.interceptors.response.use(response => response, error => {
     const path = error.config?.url || '';
-    if (error.response?.status === 401 && !/^\/bank(?:\/|$)/.test(path) && !/^\/auth\/(login|register|verify-email|forgot-password|reset-password|resend-email-otp)$/.test(path)) {
+    if (error.response?.status === 401 && !/^\/bank(?:\/|$)/.test(path) && !/^\/auth\/(login|login\/verify-code|register|verify-email|forgot-password|reset-password|resend-email-otp)$/.test(path)) {
         accessToken = null;
         window.dispatchEvent(new Event('pv:session-ended'));
     }
@@ -139,6 +139,9 @@ export const loginUser = (
         '/auth/login',
         data
     );
+
+export const verifyLoginCode = (challengeToken: string, code: string) =>
+    api.post('/auth/login/verify-code', { challengeToken, code });
 
 export const registerUser = (
     data: RegisterUserRequest

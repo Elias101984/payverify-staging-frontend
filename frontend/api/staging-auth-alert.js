@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import { isIP } from 'node:net';
 
-const operations = new Set(['login', 'verify-email']);
+const operations = new Set(['login', 'verify-email', 'login/verify-code']);
 const backend = 'https://payverify-staging.onrender.com';
 
 export default async function handler(req, res) {
