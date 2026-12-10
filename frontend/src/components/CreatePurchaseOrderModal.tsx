@@ -89,6 +89,7 @@ interface PurchaseOrderFormData {
     customerName: string;
     customerEmail: string;
     customerPhone: string;
+    whatsappReminderOptIn: boolean;
     items: ItemForm[];
 }
 
@@ -101,6 +102,7 @@ interface CreatePurchaseOrderPayload {
     customerName?: string;
     customerEmail?: string;
     customerPhone?: string;
+    whatsappReminderOptIn?: boolean;
     collectPayment: boolean;
     items: {
         inventoryItemId?: number;
@@ -164,6 +166,7 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
             customerName: '',
             customerEmail: '',
             customerPhone: '',
+            whatsappReminderOptIn: false,
             items: [{
                 name: '',
                 description: '',
@@ -265,6 +268,7 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
 
                 customerPhone:
                     formData.customerPhone.trim() || undefined,
+                whatsappReminderOptIn: Boolean(formData.customerPhone.trim()) && formData.whatsappReminderOptIn,
 
                 // One merchant action creates the order, invoice, payment link
                 // and QR package. The backend still derives merchant ownership.
@@ -595,7 +599,7 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
                                         type="tel"
                                         value={formData.customerPhone}
                                         placeholder="e.g. +2348012345678"
-                                        onChange={e => setFormData({ ...formData, customerPhone: e.target.value })}
+                                        onChange={e => setFormData({ ...formData, customerPhone: e.target.value, whatsappReminderOptIn: false })}
                                     />
                                 </Form.Group>
                             </Col>
@@ -612,6 +616,16 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
                                 </Form.Group>
                             </Col>
                         </Row>
+
+                        {formData.customerPhone.trim() && (
+                            <Form.Check
+                                className="mt-2 text-light"
+                                id="whatsapp-reminder-opt-in"
+                                label="Buyer agreed to receive a PayVerify payment reminder on WhatsApp"
+                                checked={formData.whatsappReminderOptIn}
+                                onChange={e => setFormData({ ...formData, whatsappReminderOptIn: e.target.checked })}
+                            />
+                        )}
 
                         <Form.Group className="mt-3">
 
