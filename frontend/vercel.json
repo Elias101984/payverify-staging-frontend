@@ -1,8 +1,33 @@
 {
   "rewrites": [
     {
+      "source": "/api/auth/login",
+      "has": [
+        {
+          "type": "host",
+          "value": "payverify-staging-frontend.vercel.app"
+        }
+      ],
+      "destination": "/api/staging-auth-alert?operation=login"
+    },
+    {
+      "source": "/api/auth/verify-email",
+      "has": [
+        {
+          "type": "host",
+          "value": "payverify-staging-frontend.vercel.app"
+        }
+      ],
+      "destination": "/api/staging-auth-alert?operation=verify-email"
+    },
+    {
       "source": "/api/auth/:path*",
-      "has": [{ "type": "host", "value": "payverify-staging-frontend.vercel.app" }],
+      "has": [
+        {
+          "type": "host",
+          "value": "payverify-staging-frontend.vercel.app"
+        }
+      ],
       "destination": "https://payverify-staging.onrender.com/api/auth/:path*"
     },
     {
