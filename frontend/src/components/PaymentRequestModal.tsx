@@ -57,6 +57,7 @@ import { Badge, Button, Modal } from "react-bootstrap";
 import { QRCodeCanvas } from "qrcode.react";
 import QRCode from "qrcode";
 import { toast } from "react-toastify";
+import { Link, useLocation } from "react-router-dom";
 
 interface PaymentIntent {
     id: string;
@@ -86,7 +87,7 @@ const safeFilenamePart = (value?: string): string =>
         .replace(/[^a-zA-Z0-9]+/g, "-")
         .replace(/^-+|-+$/g, "") || "PayVerify";
 
-const extractPaymentToken = (
+export const extractPaymentToken = (
     paymentLink?: string | null
 ): string => {
     if (!paymentLink) {
@@ -185,6 +186,7 @@ const PaymentRequestModal: React.FC<Props> = ({
     onClose,
     paymentIntent,
 }) => {
+    const { pathname } = useLocation();
     const [cachedIntent, setCachedIntent] =
         useState<PaymentIntent | null>(
             paymentIntent
@@ -349,22 +351,6 @@ const PaymentRequestModal: React.FC<Props> = ({
         );
     };
 
-    const handleOpenInvoice = () => {
-        if (!frontendPaymentLink) {
-            toast.error(
-                "Payment link is unavailable"
-            );
-
-            return;
-        }
-
-        window.open(
-            frontendPaymentLink,
-            "_blank",
-            "noopener,noreferrer"
-        );
-    };
-
     return (
         <Modal
             show={open}
@@ -430,9 +416,12 @@ const PaymentRequestModal: React.FC<Props> = ({
                             <Button onClick={handleCopy} disabled={!frontendPaymentLink} className="pv-primary-action">
                                 {copied ? "✓ Copied" : "Copy payment link"}
                             </Button>
-                            <Button onClick={handleOpenInvoice} disabled={!frontendPaymentLink} className="pv-secondary-action">
-                                Open invoice
-                            </Button>
+                            {paymentToken && (
+                                <Link to={'/pay/' + encodeURIComponent(paymentToken)}
+                                    state={{ invoiceReturnTo: pathname }} className="btn pv-secondary-action">
+                                    Open invoice
+                                </Link>
+                            )}
                             <Button onClick={downloadQR} disabled={!frontendPaymentLink} className="pv-secondary-action">
                                 Download QR
                             </Button>

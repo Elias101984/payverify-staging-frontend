@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faShieldAlt } from "@fortawesome/free-solid-svg-icons";
 import { Badge, Button, Form, Spinner } from "react-bootstrap";
-import { useParams } from "react-router-dom";
+import { Link, useLocation, useParams } from "react-router-dom";
 import { toast } from "react-toastify";
 
 import api from "../services/api";
+import { useAuth } from "../contexts/AuthContext";
 import { PaymentVerificationService } from "../services/paymentVerificationService";
 import payVerifyLogo from "../assets/payverify-logo.png";
 
@@ -74,6 +75,23 @@ const formatNaira = (value: number) =>
 
 export default function InvoicePayPage() {
     const params = useParams();
+    const { state } = useLocation();
+    const { isAuthenticated, user } = useAuth();
+    const isStaff = isAuthenticated && ["merchant", "admin", "agent"].includes(user?.role || "");
+    const returnTo = state?.invoiceReturnTo;
+    const trustedOrigin = typeof returnTo === "string" &&
+        (returnTo === "/dashboard" || /^\/purchase-orders\/[1-9]\d*$/.test(returnTo));
+    const exitTo = isStaff ? (trustedOrigin ? returnTo : "/dashboard") : "/";
+    const exitState = isStaff && exitTo === "/dashboard" ? { openOrders: true } : undefined;
+    const invoiceHeader = (
+        <header className="pv-public-header">
+            <Link to={exitTo} state={exitState} replace className="pv-invoice-exit">
+                <span aria-hidden="true">←</span> Back
+            </Link>
+            <img className="pv-public-logo" src={payVerifyLogo} alt="PayVerify" />
+            <span className="pv-invoice-provider">Secure payment via Paystack</span>
+        </header>
+    );
     const invoiceToken = String(params.invoiceId || "").trim();
 
     const [payload, setPayload] =
@@ -342,9 +360,12 @@ export default function InvoicePayPage() {
 
     if (loading) {
         return (
-            <main className="pv-public-invoice pv-center">
-                <Spinner animation="border" variant="success" />
-                <p>Loading invoice…</p>
+            <main className="pv-public-invoice">
+                {invoiceHeader}
+                <div className="pv-invoice-loading" role="status">
+                    <Spinner animation="border" variant="success" />
+                    <p>Loading invoice…</p>
+                </div>
                 <Styles />
             </main>
         );
@@ -352,7 +373,8 @@ export default function InvoicePayPage() {
 
     if (error || !payload) {
         return (
-            <main className="pv-public-invoice pv-center">
+            <main className="pv-public-invoice">
+                {invoiceHeader}
                 <section className="pv-invoice-card pv-message-card">
                     <h2>Invoice unavailable</h2>
                     <p>{error || "This invoice could not be loaded."}</p>
@@ -364,7 +386,8 @@ export default function InvoicePayPage() {
 
     if (isCancelled) {
         return (
-            <main className="pv-public-invoice pv-center">
+            <main className="pv-public-invoice">
+                {invoiceHeader}
                 <section className="pv-invoice-card pv-message-card pv-cancelled-card">
                     <div className="pv-cancelled-icon">×</div>
                     <h1>Payment request cancelled</h1>
@@ -452,10 +475,7 @@ export default function InvoicePayPage() {
 
     return (
         <main className="pv-public-invoice">
-            <header className="pv-public-header">
-                <img className="pv-public-logo" src={payVerifyLogo} alt="PayVerify" />
-                <span>Secure payment via Paystack</span>
-            </header>
+            {invoiceHeader}
 
             <section className="pv-invoice-card">
                 <div className="pv-invoice-heading">
@@ -598,6 +618,26 @@ const Styles = () => (
         .pv-center { display: grid; place-content: center; justify-items: center; gap: 14px; }
         .pv-public-header { width: min(660px, 100%); margin: 0 auto 18px; display: flex; justify-content: space-between; align-items: center; color: #a9bdb1; }
         .pv-public-logo { width:142px; height:auto; }
+        .pv-invoice-exit {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            min-width: 44px;
+            min-height: 44px;
+            padding: 0 12px;
+            border: 1px solid #608275;
+            border-radius: 10px;
+            color: #f2fff6;
+            background: #152a21;
+            text-decoration: none;
+            font-weight: 650;
+        }
+        .pv-invoice-exit:hover { background: #244636; color: #fff; }
+        .pv-invoice-exit:focus-visible { outline: 2px solid #a5f4cb; outline-offset: 3px; }
+        .pv-invoice-loading { text-align: center; }
+        @media (max-width: 420px) {
+            .pv-invoice-provider { flex-basis: 100%; }
+        }
         .pv-invoice-card { width: min(660px, 100%); margin: 0 auto; padding: 26px; border: 1px solid rgba(255,255,255,.12); border-radius: 20px; background: rgba(15, 31, 22, .92); box-shadow: 0 24px 70px rgba(0,0,0,.36); }
         .pv-message-card { text-align: center; }
         .pv-cancelled-card h1 { margin: 8px 0; }

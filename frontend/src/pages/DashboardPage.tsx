@@ -193,6 +193,11 @@ const DashboardPage = ({ preview = false }: { preview?: boolean }) => {
     // -----------------------------
     useEffect(() => {
         if (preview) return;
+        if (location.state?.openOrders) {
+            setShowPurchaseOrdersModal(true);
+            window.history.replaceState({ ...window.history.state, usr: null }, '');
+            return;
+        }
         const msg = location?.state?.toast as string | undefined;
         if (msg) {
             toast.success(msg);

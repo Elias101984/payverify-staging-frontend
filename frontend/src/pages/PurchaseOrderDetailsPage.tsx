@@ -1,12 +1,13 @@
 ﻿import { useEffect, useState } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useParams, useNavigate } from 'react-router-dom';
 import api, { fetchPurchaseOrderById } from '../services/api';
-import PaymentRequestModal from '../components/PaymentRequestModal';
+import PaymentRequestModal, { extractPaymentToken } from '../components/PaymentRequestModal';
 import { toast } from 'react-toastify';
 
 export default function PurchaseOrderDetailsPage() {
     const { id } = useParams();
     const navigate = useNavigate();
+    const location = useLocation();
 
     const [po, setPo] = useState<any>(null);
     const [loading, setLoading] = useState(true);
@@ -162,6 +163,7 @@ export default function PurchaseOrderDetailsPage() {
           po?.invoice?.paymentLink ||
           po?.invoice?.payment_link ||
           '';
+    const paymentToken = extractPaymentToken(paymentLink);
 
     // =========================================================================
     // NEW: EXISTING INVOICE ID
@@ -421,15 +423,12 @@ export default function PurchaseOrderDetailsPage() {
                                 <InfoRow label="Payment Intent ID" value={po.paymentIntentId || po.paymentIntent?.id || 'N/A'} />
                                 <InfoRow label="Payment Status" value={po.paymentStatus || po.paymentIntent?.status || 'N/A'} />
 
-                                {paymentLink && (
-                                    <a
-                                        className="btn btn-primary btn-sm mt-2"
-                                        href={paymentLink}
-                                        target="_blank"
-                                        rel="noreferrer"
-                                    >
+                                {paymentToken && (
+                                    <Link className="btn btn-primary btn-sm mt-2"
+                                        to={'/pay/' + encodeURIComponent(paymentToken)}
+                                        state={{ invoiceReturnTo: location.pathname }}>
                                         Open Payment Link
-                                    </a>
+                                    </Link>
                                 )}
                             </div>
                         </div>
