@@ -18,6 +18,7 @@ type FinancialRow = {
     feeBearer: string | null;
     settlementAmountKobo: Money;
     settlementStatus: string;
+    settlementDate?: string | null;
     paidAt: string | null;
 };
 
@@ -191,8 +192,7 @@ export default function FinancialDashboardPage() {
                         Payments without recorded gateway fees:
                         {' '}{s.missingGatewayFees}.
                         Merchant allocations exclude gateway fees and
-                        refund adjustments. Recorded settlement amounts
-                        are not yet confirmed net bank credits.
+                        refund adjustments. Settlement amounts are shown when the Paystack payout can be attributed to one transaction.
                     </div>
 
                     <div className="card shadow-sm">
@@ -215,7 +215,7 @@ export default function FinancialDashboardPage() {
                                             <th>Fee bearer</th>
                                             <th>Merchant allocation</th>
                                             <th>Net merchant allocation</th>
-                                            <th>Recorded settlement</th>
+                                            <th>Settled amount</th>
                                             <th>Settlement status</th>
                                             <th>Paystack</th>
                                         </tr>
@@ -236,13 +236,20 @@ export default function FinancialDashboardPage() {
                                                 <td>{money(row.merchantAllocationKobo)}</td>
                                                 <td>{money(row.netMerchantAllocationKobo)}</td>
                                                 <td>{row.settlementAmountKobo == null && ['success', 'settled'].includes(row.settlementStatus.toLowerCase())
-                                                    ? 'Batch confirmed'
+                                                    ? 'Part of a payout batch'
                                                     : money(row.settlementAmountKobo)}</td>
                                                 <td>
     {['success', 'settled'].includes(row.settlementStatus.toLowerCase()) ? (
-        <span className="text-success fw-bold">
-            SETTLED
-        </span>
+        <>
+            <span className="text-success fw-bold">SETTLED</span>
+            {row.settlementDate && (
+                <time className="d-block mt-1" dateTime={row.settlementDate}>
+                    {new Date(row.settlementDate).toLocaleDateString('en-NG', {
+                        timeZone: 'Africa/Lagos', dateStyle: 'medium',
+                    })}
+                </time>
+            )}
+        </>
     ) : (
         <span className="text-warning fw-semibold">
             {['unknown', 'not_configured'].includes(row.settlementStatus.toLowerCase())
