@@ -50,6 +50,10 @@ export default function VerifyEmailPage() {
                 otp,
             });
 
+            if (data.signInRequired) {
+                navigate('/login', { replace: true });
+                return;
+            }
             if (!data.token || !data.user) {
                 throw new Error('The server did not return a login session.');
             }

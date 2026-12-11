@@ -12,6 +12,7 @@ import { jwtDecode } from 'jwt-decode';
 
 import {
     loginUser,
+    verifyLoginCode,
     api, refreshAccess, setAccessToken,
     registerUser,
 } from '../services/api';
@@ -72,7 +73,8 @@ interface AuthContextProps {
         email: string,
         password: string,
         captchaToken: string
-    ) => Promise<void>;
+    ) => Promise<string | null>;
+    verifySignIn: (challengeToken: string, code: string) => Promise<void>;
 
     logout: () => void;
 
@@ -286,41 +288,10 @@ export const AuthProvider:
         // LOGIN
         // ---------------------------------------------------------------------
 
-        const login = async (
-            email: string,
-            password: string,
-            captchaToken: string
-        ): Promise<void> => {
-            const normalizedEmail =
-                email
-                    .trim()
-                    .toLowerCase();
-
-            const response =
-                await loginUser({
-                    email:
-                        normalizedEmail,
-
-                    password,
-
-                    captchaToken,
-                });
-
-            const newToken =
-                response
-                    ?.data
-                    ?.token;
-
-            if (
-                !newToken ||
-                typeof newToken !==
-                'string'
-            ) {
-                throw new Error(
-                    'Authentication token was not returned by the server.'
-                );
+        const acceptLoginSession = (newToken: unknown) => {
+            if (typeof newToken !== 'string' || !newToken) {
+                throw new Error('Authentication token was not returned by the server.');
             }
-
             const payload =
                 jwtDecode<
                     DecodedToken
@@ -357,6 +328,18 @@ export const AuthProvider:
                 newToken,
                 nextUser
             );
+        };
+
+        const login = async (email: string, password: string, captchaToken: string) => {
+            const { data } = await loginUser({ email: email.trim().toLowerCase(), password, captchaToken });
+            if (typeof data.challengeToken === 'string' && data.challengeToken) return data.challengeToken;
+            acceptLoginSession(data.token);
+            return null;
+        };
+
+        const verifySignIn = async (challengeToken: string, code: string) => {
+            const { data } = await verifyLoginCode(challengeToken, code);
+            acceptLoginSession(data.token);
         };
 
         // ---------------------------------------------------------------------
@@ -474,6 +457,7 @@ export const AuthProvider:
                 ),
 
             login,
+            verifySignIn,
 
             logout,
 
