@@ -1,3 +1,4 @@
+import './ApplicationBrandReveal.css';
 import { useEffect, useState } from 'react';
 import logo from '../assets/payverify-logo.png';
 import animation from '../assets/payverify-logo-reveal.mp4';
