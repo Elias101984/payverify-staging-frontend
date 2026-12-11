@@ -14,7 +14,7 @@ const TURNSTILE_SITE_KEY = String(
 );
 
 const LoginPage: React.FC = () => {
-    const { login, verifySignIn } = useAuth();
+    const { login } = useAuth();
     const navigate = useNavigate();
     const location = useLocation();
 
@@ -32,9 +32,6 @@ const LoginPage: React.FC = () => {
     const [turnstileReady, setTurnstileReady] = useState(false);
     const [showPassword, setShowPassword] = useState(false);
     const [submitting, setSubmitting] = useState(false);
-    const [challengeToken, setChallengeToken] = useState<string | null>(null);
-    const [code, setCode] = useState('');
-    const [needsEmailVerification, setNeedsEmailVerification] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
@@ -122,28 +119,16 @@ const LoginPage: React.FC = () => {
         event.preventDefault();
         setError(null);
 
-        setNeedsEmailVerification(false);
-        if (!challengeToken && !captchaToken) {
+        if (!captchaToken) {
             setError('Please complete the security verification.');
             return;
         }
 
         try {
             setSubmitting(true);
-            if (challengeToken) {
-                await verifySignIn(challengeToken, code);
-            } else {
-                const challenge = await login(email.trim(), password, captchaToken);
-                if (challenge) {
-                    setPassword('');
-                    setChallengeToken(challenge);
-                    resetCaptcha();
-                    return;
-                }
-            }
+            await login(email.trim(), password, captchaToken);
             navigate(from, { replace: true });
         } catch (err: any) {
-            setNeedsEmailVerification(err?.response?.data?.code === 'EMAIL_NOT_VERIFIED');
             setError(
                 err?.response?.data?.message ||
                 err?.message ||
@@ -158,14 +143,10 @@ const LoginPage: React.FC = () => {
     return (
         <div className="pv-login-page">
             <div className="pv-login-card">
-                <h1>PayVerify sign-in</h1>
+                <h1>PayVerify Merchant Login</h1>
                 <p>Access your dashboard and tools.</p>
 
                 <form onSubmit={handleSubmit}>
-                    {needsEmailVerification && (
-                        <Link to={'/verify-email?email=' + encodeURIComponent(email.trim())}>Verify your email</Link>
-                    )}
-                    <div hidden={Boolean(challengeToken)}>
                     <label htmlFor="email">Email</label>
 
                     <div className="pv-input">
@@ -177,7 +158,7 @@ const LoginPage: React.FC = () => {
                             onChange={(event) => setEmail(event.target.value)}
                             placeholder="you@company.com"
                             autoComplete="email"
-                            required={!challengeToken}
+                            required
                         />
                     </div>
 
@@ -192,7 +173,7 @@ const LoginPage: React.FC = () => {
                             onChange={(event) => setPassword(event.target.value)}
                             placeholder="Enter your password"
                             autoComplete="current-password"
-                            required={!challengeToken}
+                            required
                         />
 
                         <button
@@ -217,34 +198,15 @@ const LoginPage: React.FC = () => {
                     </div>
 
                     <div ref={captchaRef} className="pv-turnstile" />
-                    </div>
-
-                    {challengeToken && (
-                        <>
-                            <p>Enter the six-digit code sent to your verified email. It expires in 10 minutes.</p>
-                            <label htmlFor="login-code">Sign-in code</label>
-                            <div className="pv-input">
-                                <input id="login-code" inputMode="numeric" autoComplete="one-time-code"
-                                    value={code} onChange={event => setCode(event.target.value.replace(/[^0-9]/g, '').slice(0, 6))}
-                                    autoFocus required />
-                            </div>
-                            <button type="button" className="btn btn-link" disabled={submitting} onClick={() => {
-                                setChallengeToken(null);
-                                setCode('');
-                                setError(null);
-                                resetCaptcha();
-                            }}>Start over to request a new code</button>
-                        </>
-                    )}
 
                     {error && <div className="pv-error">{error}</div>}
 
                     <button
                         type="submit"
                         className="pv-login-button"
-                        disabled={submitting || (challengeToken ? code.length !== 6 : !captchaToken)}
+                        disabled={submitting || !captchaToken}
                     >
-                        {submitting ? 'Please wait…' : challengeToken ? 'Verify code' : 'Login'}
+                        {submitting ? 'Signing in…' : 'Login'}
                     </button>
                 </form>
 

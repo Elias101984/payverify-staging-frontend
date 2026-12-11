@@ -1,16 +1,6 @@
 {
   "rewrites": [
     {
-      "source": "/api/auth/login/verify-code",
-      "has": [
-        {
-          "type": "host",
-          "value": "payverify-staging-frontend.vercel.app"
-        }
-      ],
-      "destination": "/api/staging-auth-alert?operation=login%2Fverify-code"
-    },
-    {
       "source": "/api/auth/login",
       "has": [
         {
