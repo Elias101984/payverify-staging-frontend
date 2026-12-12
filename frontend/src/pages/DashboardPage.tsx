@@ -997,6 +997,9 @@ const DashboardPage = ({ preview = false }: { preview?: boolean }) => {
                         <button type="button" onClick={() => setOperationsOpen(true)}>
                             Refunds & disputes
                         </button>
+                        {user?.role === 'merchant' && (
+                            <button type="button" onClick={() => navigate('/inventory')}>Inventory</button>
+                        )}
                         {isAdmin && (
                             <div className="pv-merchant-quick-actions">
                                 <button type="button" onClick={() => setMerchantsOpen(true)}>

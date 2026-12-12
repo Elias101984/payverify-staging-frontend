@@ -30,6 +30,7 @@ import ProtectedRoute from './components/ProtectedRoute';
 
 const QRCodeGeneratorPage = lazy(() => import('./pages/QRCodeGeneratorPage'));
 const QRVerificationPage = lazy(() => import('./pages/QrVerificationPages'));
+const InventoryPage = lazy(() => import('./pages/InventoryPage'));
 const ExpiredSessionPage = lazy(() => import('./pages/ExpiredSessionPage'));
 const QRPreviewPage = lazy(() => import('./pages/QRPreviewPage'));
 
@@ -207,6 +208,7 @@ const App = () => {
                 <Route path="/admin/merchants/:id" element={<ProtectedRoute><Navbar /><AdminMerchantDetailsPage /></ProtectedRoute>} />
                 <Route path="/admin/notifications" element={<ProtectedRoute><Navbar /><AdminNotificationCenter full /></ProtectedRoute>} />
                 <Route path="/admin/ownership" element={<ProtectedRoute><Navbar /><OwnershipReviewPage /></ProtectedRoute>} />
+                <Route path="/inventory" element={<ProtectedRoute><InventoryPage /></ProtectedRoute>} />
                 <Route path="/financials" element={<ProtectedRoute><Navbar adminOnly /><FinancialDashboardPage /></ProtectedRoute>} />
 
                 <Route
