@@ -100,7 +100,8 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
     isAdmin = false
 }) => {
 
-    const { token, /*user*/ } = useAuth();
+    const { token, user } = useAuth();
+    const canCaptureOffline = user?.role === 'merchant' && !isAdmin;
 
     const [loading, setLoading] = useState(false);
     const [merchantId, setMerchantId] = useState('');
@@ -276,7 +277,7 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
 
             // Capture locally when the device is offline.  Paystack is not
             // opened here and no paid receipt can be produced offline.
-            if (!isAdmin && typeof navigator !== 'undefined' && navigator.onLine === false) {
+            if (canCaptureOffline && typeof navigator !== 'undefined' && navigator.onLine === false) {
                 await enqueueOfflineOrder(payload, token);
                 toast.info(
                     'Offline order saved. It will sync automatically when you are online; payment has not started.'
@@ -286,6 +287,10 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
                 return;
             }
 
+            if (!canCaptureOffline && !isOnline) {
+                toast.error('Connect to the internet before creating this order.');
+                return;
+            }
             const response = await api.post(
                 isAdmin ? `/purchase-orders/on-behalf-of/${merchantId}` : '/purchase-orders',
                 payload,
@@ -314,7 +319,7 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
         }
         catch (error: any) {
 
-            if (!isAdmin && isOfflineNetworkError(error) && payloadForOfflineCapture) {
+            if (canCaptureOffline && isOfflineNetworkError(error) && payloadForOfflineCapture) {
                 try {
                     await enqueueOfflineOrder(payloadForOfflineCapture, token);
                     toast.info(
@@ -360,6 +365,7 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
             });
         };
 
+    const canManageInventory = user?.role === 'merchant' && !isAdmin;
     const [inventoryEnabled, setInventoryEnabled] = useState<boolean | null>(null);
     const [savingInventorySetting, setSavingInventorySetting] = useState(false);
     const [catalog, setCatalog] = useState<CatalogItem[]>([]);
@@ -629,7 +635,7 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
 
                         <hr className="border-secondary" />
 
-                        {!isAdmin && <Form.Group className="mb-3 pv-inventory-tools" controlId="merchant-inventory-catalog">
+                        {canManageInventory && <Form.Group className="mb-3 pv-inventory-tools" controlId="merchant-inventory-catalog">
                             <Form.Check type="switch" label="Enable inventory catalog"
                                 checked={inventoryEnabled === true}
                                 aria-describedby="merchant-inventory-help"
@@ -640,7 +646,7 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
                             {!inventoryEnabled && catalogMessage && <p className="mt-2" role="status">{catalogMessage}</p>}
                         </Form.Group>}
 
-                        {!isAdmin && inventoryEnabled && <details className="mb-3 pv-inventory-tools">
+                        {canManageInventory && inventoryEnabled && <details className="mb-3 pv-inventory-tools">
                             <summary>Import inventory catalog</summary>
                             <p className="mt-2 mb-2">Use a CSV with the header <code>externalId,name,unitPrice,stockQuantity</code>. Stock quantities set availability at import. Verified sales reduce availability after payment.</p>
                             <Form.Control type="file" accept=".csv,text/csv" aria-label="Inventory catalog CSV"
@@ -654,7 +660,7 @@ const CreatePurchaseOrderModal: React.FC<Props> = ({
                             {catalogMessage && <p className="mt-2" role="status">{catalogMessage}</p>}
                         </details>}
 
-                        {!isAdmin && inventoryEnabled && (
+                        {canManageInventory && inventoryEnabled && (
                             <div className="pv-inventory-tools mb-3">
                                 <Form.Label htmlFor="inventory-search">Search catalog by name or SKU</Form.Label>
                                 <Form.Control id="inventory-search" type="search"

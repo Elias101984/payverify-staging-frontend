@@ -998,7 +998,10 @@ const DashboardPage = ({ preview = false }: { preview?: boolean }) => {
                             Refunds & disputes
                         </button>
                         {user?.role === 'merchant' && (
-                            <button type="button" onClick={() => navigate('/inventory')}>Inventory</button>
+                            <>
+                                <button type="button" onClick={() => navigate('/inventory')}>Inventory</button>
+                                <button type="button" onClick={() => navigate('/staff')}>Staff accounts</button>
+                            </>
                         )}
                         {isAdmin && (
                             <div className="pv-merchant-quick-actions">
