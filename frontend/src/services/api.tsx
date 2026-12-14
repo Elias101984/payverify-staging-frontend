@@ -19,7 +19,11 @@ const API_BASE_URL =
     import.meta.env.VITE_API_BASE_URL ||
     'http://localhost:5000/api';
 
-export const AUTH_API_BASE_URL = import.meta.env.PROD && window.location.hostname === 'payverify-staging-frontend.vercel.app'
+const sameOriginAuthHosts = new Set([
+    'payverify-staging-frontend.vercel.app',
+    'payverify-staging-frontend-git-f-c879ae-bridge-works-pay-verify.vercel.app',
+]);
+export const AUTH_API_BASE_URL = import.meta.env.PROD && sameOriginAuthHosts.has(window.location.hostname)
     ? '/api'
     : API_BASE_URL;
 

@@ -4,6 +4,7 @@ import CreatePurchaseOrderModal from '../components/CreatePurchaseOrderModal';
 import PaymentRequestModal from '../components/PaymentRequestModal';
 import { useAuth } from '../contexts/AuthContext';
 import api from '../services/api';
+import './MerchantTeamPage.css';
 
 type Order = {
     id: number; reference: string; total: string; status: string; createdAt: string;
@@ -18,7 +19,7 @@ type Report = {
     sessions?: { email: string; signedInAt: string; lastSeenAt: string; expiresAt: string; endedAt: string | null; reason: string | null }[];
 };
 
-const time = (value: string | null) => value ? new Date(value).toLocaleString() : '—';
+const time = (value: string | null) => value ? new Date(value).toLocaleString() : 'â€”';
 const money = new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN' });
 const activityLabels: Record<string, string> = {
     ORDER_PAYMENT_REQUEST_OPENED: 'Opened payment request',
@@ -95,11 +96,12 @@ export default function MerchantTeamPage() {
 
     if (!allowed) return <Navigate to="/dashboard" replace />;
     const orders = report?.orders ?? [];
-    return <main className="container text-light py-4">
+    return <main className="container text-light py-4 merchant-team">
         {owner && <Link className="btn btn-outline-light mb-3" to="/dashboard">Dashboard</Link>}
         {admin && <Link className="btn btn-outline-light mb-3" to={`/admin/merchants/${merchantId}`}>Merchant details</Link>}
         {(sales || accounts) && <button type="button" className="btn btn-outline-light mb-3" onClick={logout}>Sign out</button>}
         <h1>{accounts ? 'Sales reconciliation' : sales ? 'Sales orders' : 'Merchant team'}</h1>
+        {(admin || owner) && report && <p className="merchant-team__muted">Staff accounts {report.enabled ? 'enabled' : 'disabled'}</p>}
         {message && <p role="status">{message}</p>}
         {admin && report && <button type="button" className="btn btn-primary mb-3" disabled={busy}
             onClick={() => void perform(() => api.put(`/admin/merchant-staff/${merchantId}/access`,
@@ -125,7 +127,7 @@ export default function MerchantTeamPage() {
             {report.members.length === 0 && <p>No staff members have accepted an invitation.</p>}
             <ul className="list-group">
                 {report.members.map(member => <li key={member.id} className="list-group-item d-flex flex-wrap gap-2 justify-content-between">
-                    <span className="text-break">{member.email} · {roleLabel(member.role)} · {member.active ? 'Active' : 'Disabled'}</span>
+                    <span className="text-break">{member.email} / {roleLabel(member.role)} / {member.active ? 'Active' : 'Disabled'}</span>
                     {owner && report.enabled && <button type="button" className="btn btn-sm btn-outline-secondary" disabled={busy}
                         onClick={() => void perform(() => api.patch(`/merchant-team/members/${member.id}`,
                             { active: !member.active }), 'Staff member updated.')}>
@@ -144,7 +146,8 @@ export default function MerchantTeamPage() {
                     {report.members.map(member => <option key={member.id} value={member.email}>{member.email}</option>)}
                 </select>
             </>}
-            <p>Page {report.page} · {orders.length} orders</p>
+            <p>{orders.length ? `Page ${report.page} / ${orders.length} ${orders.length === 1 ? 'order' : 'orders'}` : 'No orders to show.'}</p>
+            {!!orders.length && <>
             <div className="table-responsive"><table className="table table-dark">
                 <thead><tr><th>Order</th><th>Total</th><th>Status</th><th>Created by</th><th>Collection started by</th>
                     <th>Paid at</th><th>Payment reference</th>{sales && <th>Payment</th>}</tr></thead>
@@ -153,20 +156,22 @@ export default function MerchantTeamPage() {
                     <td>{order.paymentStatus === 'paid' ? 'Paid' : order.status}</td>
                     <td>{order.creator || 'Unrecorded'}<br />{time(order.createdAt)}</td>
                     <td>{order.collector || 'Unrecorded'}<br />{time(order.collectionStartedAt)}</td>
-                    <td>{time(order.paidAt)}</td><td>{order.paymentReference || '—'}</td>
+                    <td>{time(order.paidAt)}</td><td>{order.paymentReference || 'â€”'}</td>
                     {sales && <td>{['pending', 'approved'].includes(order.status) && order.paymentStatus !== 'paid' &&
                         <button type="button" className="btn btn-sm btn-outline-light" disabled={busy} onClick={() => collect(order.id)}>Open payment request</button>}</td>}
                 </tr>)}</tbody>
             </table></div>
-            <div className="d-flex gap-2">
+            </>}
+            {(page > 1 || report.hasMore) && <div className="d-flex gap-2">
                 <button type="button" className="btn btn-outline-light" disabled={page <= 1}
                     onClick={() => setPage(value => value - 1)}>Previous</button>
                 <button type="button" className="btn btn-outline-light" disabled={!report.hasMore}
                     onClick={() => setPage(value => value + 1)}>Next</button>
-            </div>
+            </div>}
         </section>}
         {report?.sessions && <section>
             <h2>Staff sign-in history</h2>
+            {!report.sessions.length ? <p>No staff sign-ins recorded.</p> :
             <div className="table-responsive"><table className="table table-dark">
                 <thead><tr><th>Account</th><th>Signed in</th><th>Last session refresh</th><th>Session ended</th><th>Reason</th></tr></thead>
                 <tbody>{report.sessions.map((session, index) => {
@@ -176,17 +181,19 @@ export default function MerchantTeamPage() {
                         <td>{time(session.lastSeenAt)}</td><td>{time(ended)}</td>
                         <td>{session.reason?.replaceAll('_', ' ') || (expired ? 'Expired' : 'Active')}</td></tr>;
                 })}</tbody>
-            </table></div>
+            </table></div>}
         </section>}
         {report?.events && <section className="mt-4">
             <h2>Team activity</h2>
             {!report.events.length && <p>No team activity recorded.</p>}
             <ul className="list-group">
                 {report.events.map(event => <li key={event.id} className="list-group-item text-break">
-                    {time(event.occurredAt)} · {event.email || 'Unknown account'} · {activityLabels[event.action]}
-                    {event.orderId && ` · Order #${event.orderId}`}
-                    {event.staffEmail && ` · ${event.staffEmail}`}
-                    {(event.active || event.enabled) && ((event.active || event.enabled) === 'true' ? ' · Enabled' : ' · Disabled')}
+                    <strong>{activityLabels[event.action] || event.action}</strong>
+                    {(event.active || event.enabled) && <span className="badge text-bg-secondary ms-2">{(event.active || event.enabled) === 'true' ? 'Enabled' : 'Disabled'}</span>}
+                    <div>{event.email || 'Unknown account'}</div>
+                    <time className="merchant-team__muted" dateTime={event.occurredAt}>{time(event.occurredAt)}</time>
+                    {event.orderId && <div>Order #{event.orderId}</div>}
+                    {event.staffEmail && <div>{event.staffEmail}</div>}
                 </li>)}
             </ul>
         </section>}

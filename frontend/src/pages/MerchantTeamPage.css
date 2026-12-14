@@ -1,0 +1,37 @@
+.merchant-team {
+    overflow-wrap: anywhere;
+}
+
+.merchant-team > section,
+.merchant-team > form {
+    margin-block: 1rem;
+    padding: clamp(1rem, 3vw, 1.5rem);
+    border: 1px solid #344968;
+    border-radius: 1rem;
+    background: #142039;
+}
+
+.merchant-team h2 {
+    font-size: 1.25rem;
+}
+
+.merchant-team .list-group-item {
+    color: #f0f5ff;
+    border-color: #344968;
+    background: #1c2b47;
+}
+
+.merchant-team .table-dark {
+    --bs-table-bg: #16243c;
+    --bs-table-color: #f0f5ff;
+    --bs-table-border-color: #344968;
+}
+
+.merchant-team .table thead th {
+    color: #d5e4ff;
+    background: #233653;
+}
+
+.merchant-team__muted {
+    color: #bcd0ee;
+}
