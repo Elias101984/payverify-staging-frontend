@@ -1,0 +1,40 @@
+.pv-app-loader {
+  display: grid;
+  place-items: center;
+  align-content: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  background: #001039;
+  color: #c6dfff;
+  font: 500 14px/1.5 system-ui, sans-serif;
+}
+.pv-app-loader > div {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: min(94vw, 400px, 80vh);
+  aspect-ratio: 1;
+}
+.pv-app-loader img {
+  width: 76%;
+}
+.pv-app-loader video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  mask-image: radial-gradient(ellipse, black 53%, transparent 71%);
+}
+.pv-app-loader span {
+  margin-top: max(-30vw, -124px, -24vh);
+  position: relative;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .pv-app-loader video:playing {
+    opacity: 1;
+  }
+  .pv-app-loader video.playing {
+    opacity: 1;
+  }
+}

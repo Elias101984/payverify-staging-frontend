@@ -101,6 +101,7 @@ api.interceptors.response.use(response => response, error => {
 // =============================================================================
 
 export interface LoginRequest {
+    otp?:string;
     email: string;
     password: string;
     captchaToken: string;

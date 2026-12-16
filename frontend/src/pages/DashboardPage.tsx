@@ -893,6 +893,8 @@ const DashboardPage = ({ preview = false }: { preview?: boolean }) => {
                             </button>
                             {isAdmin && <Link to="/admin/commission" className="btn btn-outline-info btn-sm">Commission Management</Link>}
                     <Link to="/financials" className="btn btn-outline-success btn-sm">Financials &amp; Settlements</Link>
+                            {canCreateOrder && <Link to="/inventory" className="btn btn-outline-light btn-sm">Inventory</Link>}
+                            {canCreateOrder && <Link to="/sales-team" className="btn btn-outline-light btn-sm">Sales team</Link>}
                             {user?.role === "merchant" && <Link to="/profile#legal-agreements" className="btn btn-outline-light btn-sm">Legal agreements</Link>}
                             <Link to="/profile" className="btn btn-primary btn-sm shadow-sm">
                                 Profile Settings

@@ -26,6 +26,7 @@ const LoginPage: React.FC = () => {
     const widgetIdRef = useRef<string | null>(null);
     const pollerRef = useRef<number | null>(null);
 
+    const [otp,setOtp]=useState<string|null>(null);
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [captchaToken, setCaptchaToken] = useState('');
@@ -126,7 +127,9 @@ const LoginPage: React.FC = () => {
 
         try {
             setSubmitting(true);
-            await login(email.trim(), password, captchaToken);
+            if (await login(email.trim(), password, captchaToken, otp ?? undefined) === 'otp') {
+                setOtp('');setShowPassword(false);resetCaptcha();return;
+            }
             navigate(from, { replace: true });
         } catch (err: any) {
             setError(
@@ -143,7 +146,7 @@ const LoginPage: React.FC = () => {
     return (
         <div className="pv-login-page">
             <div className="pv-login-card">
-                <h1>PayVerify Merchant Login</h1>
+                <h1>PayVerify Login</h1>
                 <p>Access your dashboard and tools.</p>
 
                 <form onSubmit={handleSubmit}>
@@ -152,7 +155,7 @@ const LoginPage: React.FC = () => {
                     <div className="pv-input">
                         <FontAwesomeIcon icon={faEnvelope} />
                         <input
-                            id="email"
+                            id="email" readOnly={otp!==null}
                             type="email"
                             value={email}
                             onChange={(event) => setEmail(event.target.value)}
@@ -167,7 +170,7 @@ const LoginPage: React.FC = () => {
                     <div className="pv-input">
                         <FontAwesomeIcon icon={faLock} />
                         <input
-                            id="password"
+                            id="password" readOnly={otp!==null}
                             type={showPassword ? 'text' : 'password'}
                             value={password}
                             onChange={(event) => setPassword(event.target.value)}
@@ -188,6 +191,11 @@ const LoginPage: React.FC = () => {
                         </button>
                     </div>
 
+                    {otp!==null && <>
+                        <label htmlFor="login-otp">Email code · expires in 10 minutes</label>
+                        <div className="pv-input"><input id="login-otp" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" required value={otp} onChange={e=>setOtp(e.target.value)}/></div>
+                        <button type="button" className="btn btn-link text-light" onClick={()=>{setOtp(null);setError(null)}}>Back to login</button>
+                    </>}
                     <div className="pv-forgot">
                         <Link to="/forgot-password">Forgot Password?</Link>
                     </div>

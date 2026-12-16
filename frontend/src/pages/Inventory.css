@@ -1,0 +1,62 @@
+.inventory-metrics,
+.inventory-panel .sales-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 14px;
+}
+.inventory-metrics svg {
+  color: #6ae0ff;
+  margin-right: 5px;
+}
+.inventory-metrics strong {
+  display: block;
+  font-size: 1.4rem;
+  margin-top: 8px;
+}
+.inventory-panel summary {
+  cursor: pointer;
+  line-height: 1.8;
+}
+.inventory-panel summary::marker {
+  color: #7fd4ff;
+}
+.inventory-panel .inventory-search {
+  width: min(100%, 320px);
+  margin: 0;
+}
+.inventory-panel input[type='checkbox'] {
+  width: 18px;
+  height: 18px;
+  vertical-align: middle;
+  accent-color: #168aff;
+}
+.inventory-panel .btn[aria-pressed='true'] {
+  background: #ffcd78;
+  color: #13284b;
+}
+.inventory-panel .sales-fields {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.inventory-panel .sales-fields button {
+  grid-column: auto;
+}
+.inventory-panel input[type='file'] {
+  font-size: 13px;
+}
+@media (max-width: 991px) {
+  .inventory-metrics,
+  .inventory-panel .sales-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 600px) {
+  .inventory-panel .sales-fields {
+    grid-template-columns: 1fr;
+  }
+  .inventory-metrics strong {
+    font-size: 1.1rem;
+  }
+  .inventory-panel .btn {
+    white-space: normal;
+  }
+}

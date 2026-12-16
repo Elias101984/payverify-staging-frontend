@@ -15,9 +15,20 @@
     <link rel="icon" type="image/png" href="/payverify-192.png" />
     <link rel="apple-touch-icon" href="/payverify-192.png" />
     <meta name="theme-color" content="#10192b" />
+<link rel="stylesheet" href="/src/styles/app-loader.css" />
 </head>
 <body>
-    <div id="root"></div>
+    <div id="root">
+        <div class="pv-app-loader" role="status">
+            <div>
+                <img src="/src/assets/payverify-logo.png" alt="" />
+                <video autoplay muted loop playsinline aria-hidden="true">
+                    <source src="/payverify-loading.mp4" type="video/mp4" media="(prefers-reduced-motion: no-preference)" />
+                </video>
+            </div>
+            <span>Loading PayVerify…</span>
+        </div>
+    </div>
     <!-- Vite mounts the app here -->
     <script type="module" src="/src/main.tsx"></script>
 </body>

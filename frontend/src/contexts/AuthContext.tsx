@@ -1,5 +1,6 @@
 // frontend/src/contexts/AuthContext.tsx
 
+import AppLoader from '../components/AppLoader';
 import React, {
     createContext,
     useCallback,
@@ -71,8 +72,8 @@ interface AuthContextProps {
     login: (
         email: string,
         password: string,
-        captchaToken: string
-    ) => Promise<void>;
+        captchaToken: string, otp?:string
+    ) => Promise<void|"otp">;
 
     logout: () => void;
 
@@ -289,8 +290,8 @@ export const AuthProvider:
         const login = async (
             email: string,
             password: string,
-            captchaToken: string
-        ): Promise<void> => {
+            captchaToken: string, otp?:string
+        ): Promise<void|"otp"> => {
             const normalizedEmail =
                 email
                     .trim()
@@ -303,8 +304,9 @@ export const AuthProvider:
 
                     password,
 
-                    captchaToken,
+                    captchaToken, otp,
                 });
+            if(response.data?.requiresLoginOtp)return "otp";
 
             const newToken =
                 response
@@ -460,7 +462,7 @@ export const AuthProvider:
             }
         };
 
-        if (restoring) return <div>Restoring session...</div>;
+        if (restoring) return <AppLoader label="Restoring session..." />;
 
         const value:
             AuthContextProps = {

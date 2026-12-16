@@ -2,6 +2,9 @@
 // src/App.tsx
 // =============================================================================
 
+import { SalesDashboard, SalesTeam, AcceptSales } from './pages/Sales';
+import Inventory from './pages/Inventory';
+import AppLoader from './components/AppLoader';
 import { lazy, Suspense } from 'react';
 import { Routes, Route, Navigate } from 'react-router-dom';
 import { ToastContainer } from 'react-toastify';
@@ -76,20 +79,12 @@ const App = () => {
                 autoClose={3000}
             />
 
-            <Suspense fallback={
-                <div
-                    role="status"
-                    aria-live="polite"
-                    style={{
-                        minHeight: '50vh',
-                        display: 'grid',
-                        placeItems: 'center'
-                    }}
-                >
-                    Loading PayVerify...
-                </div>
-            }>
+            <Suspense fallback={<AppLoader />}>
             <Routes>
+                <Route path="/sales-invite" element={<AcceptSales />} />
+                <Route path="/sales" element={<ProtectedRoute><SalesDashboard /></ProtectedRoute>} />
+                <Route path="/sales-team" element={<ProtectedRoute><SalesTeam /></ProtectedRoute>} />
+                <Route path="/inventory" element={<ProtectedRoute><Inventory /></ProtectedRoute>} />
 
                 {/* =============================================================
                    LANDING PAGE
